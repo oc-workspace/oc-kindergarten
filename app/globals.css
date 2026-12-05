@@ -7385,3 +7385,54 @@ html[data-embedded='1'] .learnTopbarClassroom {
 .mcpClientSteps code {
   word-break: break-all;
 }
+
+/* ========================================================================== */
+/* 电脑版首页：左上角可展开 / 收起的菜单（原来一排按钮会挡住教室画面）         */
+/* ========================================================================== */
+.siteQuickLinks.siteMenu {
+  right: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+
+.siteMenuToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.siteMenuToggle.isActive {
+  background: #fff;
+  border-color: rgba(41, 125, 182, 0.4);
+}
+
+.siteMenuItems {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 200px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid rgba(23, 50, 74, 0.16);
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.96);
+  box-shadow: 0 16px 40px rgba(23, 50, 74, 0.2);
+  backdrop-filter: blur(12px);
+}
+
+.siteMenuItems[hidden] {
+  display: none;
+}
+
+.siteMenuItems .parentEntryLink {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  box-shadow: none;
+  text-align: left;
+  cursor: pointer;
+}

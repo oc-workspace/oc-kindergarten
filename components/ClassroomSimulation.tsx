@@ -1239,6 +1239,26 @@ export default function ClassroomSimulation({
 
   const [sunlightPanelOpen, setSunlightPanelOpen] = useState(false);
   const [infoPanelOpen, setInfoPanelOpen] = useState(false);
+  // 电脑版首页左上角的菜单：默认收起，避免一排按钮挡住教室画面。
+  const [siteMenuOpen, setSiteMenuOpen] = useState(false);
+  const siteMenuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!siteMenuOpen) return undefined;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (siteMenuRef.current && !siteMenuRef.current.contains(event.target as Node)) {
+        setSiteMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSiteMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [siteMenuOpen]);
   // 主人自己的显示偏好：关掉后不再显示自家宝宝的对话气泡和主人消息通知
   const showChatBubblesRef = useRef(true);
   useEffect(() => {
@@ -3715,7 +3735,18 @@ export default function ClassroomSimulation({
           </nav>
         </header>
       ) : (
-      <nav className="siteQuickLinks" aria-label="站点导航">
+      <div ref={siteMenuRef} className={`siteQuickLinks siteMenu${siteMenuOpen ? ' isOpen' : ''}`}>
+        <button
+          type="button"
+          className={`parentEntryLink siteMenuToggle${siteMenuOpen ? ' isActive' : ''}`}
+          aria-expanded={siteMenuOpen}
+          aria-controls="site-menu-items"
+          onClick={() => setSiteMenuOpen((current) => !current)}
+        >
+          <span aria-hidden="true">{siteMenuOpen ? '✕' : '☰'}</span>
+          {siteMenuOpen ? '收起菜单' : '菜单'}
+        </button>
+      <nav id="site-menu-items" className="siteMenuItems" aria-label="站点导航" hidden={!siteMenuOpen}>
         {initialSignedIn ? (
           <a className="parentEntryLink" href="/family">
             我的宝宝团
@@ -3745,6 +3776,7 @@ export default function ClassroomSimulation({
           aria-controls="classroom-info-panel"
           onClick={() => {
             setSunlightPanelOpen(false);
+            setSiteMenuOpen(false);
             setInfoPanelOpen((current) => !current);
           }}
         >
@@ -3758,6 +3790,7 @@ export default function ClassroomSimulation({
             aria-controls="classroom-sunlight-panel"
             onClick={() => {
               setInfoPanelOpen(false);
+              setSiteMenuOpen(false);
               setSunlightPanelOpen((current) => !current);
             }}
           >
@@ -3765,6 +3798,7 @@ export default function ClassroomSimulation({
           </button>
         ) : null}
       </nav>
+      </div>
       )}
       {!isAdminConsole ? (
         <>
