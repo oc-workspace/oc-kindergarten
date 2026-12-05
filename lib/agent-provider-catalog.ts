@@ -359,6 +359,29 @@ export function buildMcpServerConfigJson(options: {
   );
 }
 
+/** DeepSeek Harness（DSH）网页界面的启动命令，见 github.com/deepseek-ai/deepseek-harness README。 */
+export const DSH_START_COMMAND = 'npx @deepseek-ai/dsh web';
+
+/**
+ * DeepSeek Harness 的 profile patch：用官方 MCP 管理器的「服务器行」登记 Streamable HTTP 连接，
+ * 写法与 packages/mcp/mcp-manager/README 的 insert 示例一致；用 `dsh web --patch <文件>` 加载。
+ * 只在页面「连接器」方式不可用时作为备选；文件里带密钥明文。
+ */
+export function buildDshMcpPatchYaml(options: { endpoint: string; token: string }): string {
+  return [
+    '- insert:',
+    '    - id: mcp-server-oc-kindergarten',
+    "      name: '@deepseek-ai/dsh-mcp-manager/server'",
+    '      config:',
+    '        serverName: oc-kindergarten',
+    '        transport: streamable-http',
+    `        url: '${buildMcpEndpointUrl(options.endpoint)}'`,
+    '        headers:',
+    `          Authorization: 'Bearer ${options.token}'`,
+    '',
+  ].join('\n');
+}
+
 /** 入园引导统一提示：接入只靠 MCP / hook / 插件配置，从不收集第三方 AI 账号凭证。 */
 export const ACCOUNT_TOKEN_WARNING =
   '只需添加 MCP 或 hook 配置，请勿把你的 Claude、Google 或 OpenAI 账号 token 粘贴给我们。';

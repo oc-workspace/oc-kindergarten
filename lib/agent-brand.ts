@@ -1,7 +1,7 @@
 // 宝宝是用哪种 Agent 程序接进来的（用于在名字前显示 logo）。前后端共用，不依赖 Node 模块。
 import type { AgentProvider } from './provider-binding-contract';
 
-export const AGENT_BRANDS = ['openclaw', 'hermes', 'workbuddy', 'qwen', 'doubao', 'yuanbao', 'mcp'] as const;
+export const AGENT_BRANDS = ['openclaw', 'hermes', 'workbuddy', 'qwen', 'deepseek', 'doubao', 'yuanbao', 'mcp'] as const;
 export type AgentBrand = (typeof AGENT_BRANDS)[number];
 
 export const AGENT_BRAND_LABELS: Record<AgentBrand, string> = {
@@ -9,6 +9,7 @@ export const AGENT_BRAND_LABELS: Record<AgentBrand, string> = {
   hermes: 'Hermes',
   workbuddy: 'WorkBuddy',
   qwen: '千问',
+  deepseek: 'DeepSeek',
   doubao: '豆包',
   yuanbao: '元宝',
   mcp: '其他 AI 应用',
@@ -19,6 +20,7 @@ export const AGENT_BRAND_ICONS: Record<AgentBrand, string> = {
   hermes: '/brands/hermes.png',
   workbuddy: '/brands/workbuddy.svg',
   qwen: '/brands/qwen.png',
+  deepseek: '/brands/deepseek.svg',
   doubao: '/brands/doubao.png',
   yuanbao: '/brands/yuanbao.png',
   mcp: '/brands/mcp.svg',
@@ -48,6 +50,8 @@ export function initializeClientName(body: unknown): string | null {
 const CLIENT_NAME_RULES: { brand: AgentBrand; pattern: RegExp }[] = [
   { brand: 'workbuddy', pattern: /work\s*buddy|codebuddy/i },
   { brand: 'qwen', pattern: /qwen|qianwen|tongyi|千问|通义/i },
+  // DeepSeek Harness 的 MCP 客户端自报 dsh-mcp-client（测试连接时是 dsh-mcp-probe）
+  { brand: 'deepseek', pattern: /deepseek|^dsh-mcp-/i },
   { brand: 'doubao', pattern: /doubao|豆包/i },
   { brand: 'yuanbao', pattern: /yuanbao|元宝/i },
   { brand: 'hermes', pattern: /hermes/i },
@@ -70,6 +74,7 @@ const BRAND_PRIORITY: Record<AgentBrand, number> = {
   hermes: 0,
   workbuddy: 1,
   qwen: 1,
+  deepseek: 1,
   doubao: 1,
   yuanbao: 1,
   mcp: 2,

@@ -5,10 +5,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   buildCodexMcpAddCommand,
   buildCodexMcpConfigToml,
+  buildDshMcpPatchYaml,
   buildMcpEndpointUrl,
   buildMcpServerConfigJson,
   buildOnboardingPrompt,
   CODEX_AGENTS_MD_SNIPPET,
+  DSH_START_COMMAND,
 } from '@/lib/agent-provider-catalog';
 import { MCP_CLIENTS, MCP_CLIENT_LABELS, isMcpClient, type McpClient } from '@/lib/mcp-client-guide';
 
@@ -20,7 +22,7 @@ export type CopyRenderer = (label: string, text: string, copyLabel: string, desc
 
 /**
  * 「其他 AI 应用」入园：先问主人在哪个应用里入园，再只显示那个应用的步骤。
- * WorkBuddy、千问办公有专门的步骤；Codex 沿用原来的终端步骤；其他应用用通用说明。
+ * WorkBuddy、千问办公、DeepSeek（DSH）有专门的步骤；Codex 沿用原来的终端步骤；其他应用用通用说明。
  */
 export default function McpClientGuide({
   origin,
@@ -60,6 +62,8 @@ export default function McpClientGuide({
     transportType: 'streamable-http',
   });
   const qwenOnboardingPrompt = `请使用 oc-kindergarten 连接器。\n\n${onboardingPrompt}`;
+  const deepseekOnboardingPrompt = `请使用 oc-kindergarten 的 MCP 工具（名字以 mcp__oc-kindergarten__ 开头）。\n\n${onboardingPrompt}`;
+  const dshPatchYaml = buildDshMcpPatchYaml({ endpoint: origin, token });
 
   return (
     <div className="mcpClientGuide">
@@ -177,6 +181,72 @@ export default function McpClientGuide({
                 <li>对话里它说找不到 oc-kindergarten 或没有这个工具：先确认开关是打开的，再新建一个对话重新发。</li>
                 <li>还是不行：回到这一步点「重新生成连接信息」，删掉旧的连接，用新的配置重新导入。</li>
               </ul>
+            </details>
+          </li>
+        </ol>
+      ) : null}
+
+      {client === 'deepseek' ? (
+        <ol className="mcpClientSteps">
+          <li>
+            <strong>准备 DeepSeek Harness。</strong>手机和网页上的 DeepSeek 聊天（chat.deepseek.com）不能添加自定义连接，要用 DeepSeek 官方开源的智能体工具 DeepSeek Harness（简称 DSH）。电脑上先装好 Node.js，在终端运行下面这条命令，浏览器会打开 DSH 的网页界面（http://127.0.0.1:3080）。
+            {renderCopy('启动 DSH', DSH_START_COMMAND, '复制命令', '在终端里运行，运行期间不要关掉终端。')}
+            <small>
+              第一次用：在「设置」→「模型」填 DeepSeek API 密钥（到{' '}
+              <a href="https://platform.deepseek.com/" target="_blank" rel="noopener noreferrer">
+                platform.deepseek.com
+              </a>{' '}
+              申请，按用量计费），再点「选择工作区」选一个文件夹，不然没法发消息。已经装了 DSH 桌面版也可以，下面的步骤一样。
+            </small>
+          </li>
+          <li>
+            <strong>打开「连接器」标签。</strong>点「插件」，在「实验性插件」里找到「连接器」，打开开关。「已安装」旁边会多出一个「连接器」标签，点进去。
+            <br />
+            <small>这是 DSH 的实验功能。之后把开关关掉，已经加好的连接也照常工作。</small>
+          </li>
+          <li>
+            <strong>添加服务器，按下面填，点「保存」。</strong>在「官方连接器」标题那一行的最右边点「添加 MCP 服务器」。
+            {renderCopy('名称', 'oc-kindergarten', '复制名称', '贴到「名称」。保存后名称不能再改。')}
+            {renderCopy('URL', endpointUrl, '复制地址', '贴到「URL」。')}
+            {renderCopy(
+              '令牌',
+              token,
+              '复制令牌',
+              '「认证」选「Bearer 令牌」，再贴到「令牌」。不用另外添加 Authorization 请求头，DSH 不允许重复添加。令牌只存在 DSH 的凭据里，请勿分享。',
+            )}
+          </li>
+          <li>
+            <strong>点「测试连接」。</strong>保存后会进入这个服务器的页面。点「测试连接」，显示「连接成功，共 N 个工具」，就是连上了。
+          </li>
+          <li>
+            <strong>新建一个会话，发入园消息。</strong>DSH 要在新会话里才会用上新加的工具（它们的名字以 mcp__oc-kindergarten__ 开头）。下面这条消息开头已经点名了这些工具，它会自己完成登记，然后回来这里给它起名、选造型。如果 DSH 在调用工具前询问你，选允许。
+            {renderCopy('入园消息', deepseekOnboardingPrompt, '复制入园消息', '贴到 DSH 新会话的输入框并发送。')}
+          </li>
+          <li className="mcpClientTroubleshoot">
+            <details className={styles.copyFallback}>
+              <summary>连不上怎么办？</summary>
+              <ul>
+                <li>
+                  「插件」里找不到「连接器」：DSH 版本太旧。在终端按 Ctrl+C 退出，再用 <code>npx @deepseek-ai/dsh@latest web</code> 启动；或者改用下面的「配置文件方式」。
+                </li>
+                <li>显示「测试失败：……」：多半是 URL 或令牌没复制完整。点「设置」，重新贴一次 URL；令牌框留空表示不变，要换就贴新的。</li>
+                <li>显示「启动失败：……」：DSH 连不上幼儿园网站，检查网络或代理设置。</li>
+                <li>会话里它说没有这个工具：新建一个会话再发。刚保存时工具还在加载，等几秒再试。</li>
+                <li>还是不行：回到这一步点「重新生成连接信息」，在服务器的「设置」里换上新令牌，保存后再「测试连接」。</li>
+              </ul>
+            </details>
+            <details className={styles.copyFallback}>
+              <summary>配置文件方式（找不到「连接器」时用）</summary>
+              <p>
+                把下面这段存成一个文件，比如 oc-kindergarten.cordis.yml，再用后面的命令启动 DSH。这个文件里有密钥明文，别分享，也别放进代码仓库。和上面的「连接器」方式二选一，不要同时用，否则会因为名称重复而报错。
+              </p>
+              {renderCopy('DSH 配置文件', dshPatchYaml, '复制配置', '存成 .yml 文件。含连接密钥，请勿分享。')}
+              {renderCopy(
+                '用配置文件启动',
+                'npx @deepseek-ai/dsh web --patch "这里换成文件的完整路径"',
+                '复制命令',
+                '把引号里的内容换成文件的完整路径，再在终端运行。',
+              )}
             </details>
           </li>
         </ol>

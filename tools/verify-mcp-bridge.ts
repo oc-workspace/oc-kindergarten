@@ -17,6 +17,7 @@ import {
   buildJoinGuideUrl,
   buildMcpEndpointUrl,
   buildMcpServerConfigJson,
+  buildDshMcpPatchYaml,
   buildBatchLeaveInstructions,
   buildLeaveInstructions,
   buildOnboardingPrompt,
@@ -87,6 +88,17 @@ async function main() {
     configJson.mcpServers['oc-kindergarten'].headers.Authorization,
     'Bearer ockg_rt_example_placeholder',
   );
+  // DeepSeek Harness：官方 MCP 管理器的服务器行，streamable-http + Bearer 请求头。
+  const dshYaml = buildDshMcpPatchYaml({
+    endpoint: 'https://kindergarten.example',
+    token: 'ockg_rt_example_placeholder',
+  });
+  assert.match(dshYaml, /^- insert:\n/);
+  assert.match(dshYaml, /name: '@deepseek-ai\/dsh-mcp-manager\/server'/);
+  assert.match(dshYaml, /serverName: oc-kindergarten\n/);
+  assert.match(dshYaml, /transport: streamable-http\n/);
+  assert.match(dshYaml, /url: 'https:\/\/kindergarten\.example\/api\/mcp'/);
+  assert.match(dshYaml, /Authorization: 'Bearer ockg_rt_example_placeholder'/);
   // 千问办公的 JSON 导入要求 streamable-http，其余字段不变。
   const qwenConfigJson = JSON.parse(
     buildMcpServerConfigJson({
