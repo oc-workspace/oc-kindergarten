@@ -10,12 +10,7 @@ import {
   AGENT_DEPLOYMENTS,
   AGENT_PROVIDER_CATALOG,
   buildJoinGuideUrl,
-  buildMcpEndpointUrl,
   ACCOUNT_TOKEN_WARNING,
-  buildCodexMcpAddCommand,
-  buildCodexMcpConfigToml,
-  CODEX_AGENTS_MD_SNIPPET,
-  buildMcpServerConfigJson,
   buildOnboardingPrompt,
   normalizeHostLogin,
   normalizeTargetBotId,
@@ -33,6 +28,7 @@ import type { AgentEnrollmentReadiness } from '@/lib/agent-enrollment-contract';
 import type { AgentProvider } from '@/lib/provider-binding-contract';
 import { welcomeAgentHref } from '@/lib/classroom-welcome';
 import FeedbackButton from '@/components/FeedbackButton';
+import McpClientGuide, { type CopyRenderer } from '@/components/McpClientGuide';
 import { OWNERSHIP_REFRESH_TIP, STUCK_REFRESH_TIP } from '@/lib/help-tips';
 import styles from './ParentOnboarding.module.css';
 import AgentAppearancePicker, {
@@ -786,23 +782,18 @@ export default function AgentEnrollmentPanel({
     enrollmentId: string,
     secret: McpConnectionSecret,
   ) => {
-    const endpointUrl = buildMcpEndpointUrl(origin);
-    const configJson = buildMcpServerConfigJson({
-      endpoint: origin,
-      token: secret.token,
-    });
-    const codexCommand = buildCodexMcpAddCommand({
-      endpoint: origin,
-      token: secret.token,
-    });
-    const codexToml = buildCodexMcpConfigToml({
-      endpoint: origin,
-      token: secret.token,
-    });
-    const mcpPrompt = buildOnboardingPrompt({
-      provider: 'mcp',
-      endpoint: origin,
-    });
+    const renderAdvancedCopy: CopyRenderer = (label, text, copyLabel, description) => (
+      <div className="agentMcpField">
+        <span>{label}</span>
+        <small>{description}</small>
+        <pre className="agentPromptPreview">{text}</pre>
+        <div className="agentPairingActions">
+          <button className="parentSecondaryAction" type="button" onClick={() => void copyText(text, `${label}已复制。`)}>
+            {copyLabel}
+          </button>
+        </div>
+      </div>
+    );
     return (
       <div className="agentPairingBox agentPromptBox">
         <div>
@@ -811,103 +802,15 @@ export default function AgentEnrollmentPanel({
         </div>
         <p role="note"><strong>安全提示：</strong>{ACCOUNT_TOKEN_WARNING}想知道幼儿园能看到什么、看不到什么，请看 <a href="/beta-guide#safety-title">安全与隐私说明</a>。</p>
         <p role="note"><strong>对话气泡：</strong>{PRIVATE_BUBBLE_TIP}你和 AI 的对话会以「🔒 仅你可见」的虚线气泡出现在教室里，别的主人和访客都看不到。以后不同主人的 AI 之间的对话会用公开气泡，所有人都能看到。</p>
-        <div className="agentMcpGrid">
-          <div className="agentMcpField">
-            <span>连接地址（连接方式选 Streamable HTTP）</span>
-            <code className="agentPairingCommand">{endpointUrl}</code>
-            <button
-              className="parentSecondaryAction"
-              type="button"
-              onClick={() => void copyText(endpointUrl, '连接地址已复制。')}
-            >
-              复制连接地址
-            </button>
-          </div>
-          <div className="agentMcpField">
-            <span>连接密钥（只显示这一次；认证方式选 Bearer）</span>
-            <code className="agentPairingCommand">{`Bearer ${secret.token}`}</code>
-            <button
-              className="parentSecondaryAction"
-              type="button"
-              onClick={() =>
-                void copyText(
-                  secret.token,
-                  '连接密钥已复制，请勿分享。',
-                )
-              }
-            >
-              复制 Token
-            </button>
-          </div>
-        </div>
-        <details className="agentManualDetails">
-          <summary>高级：应用支持粘贴 JSON 配置时用这个</summary>
-          <code className="agentPairingCommand">{configJson}</code>
-          <div className="agentPairingActions">
-            <button
-              className="parentSecondaryAction"
-              type="button"
-              onClick={() =>
-                void copyText(configJson, 'JSON 配置已复制。')
-              }
-            >
-              复制 JSON 配置
-            </button>
-          </div>
-        </details>
-        <details className="agentManualDetails">
-          <summary>用 Codex（命令行或 ChatGPT 桌面端）时用这个</summary>
-          <p>Codex 没有「连接器」页面：在装着 Codex 的电脑终端里运行下面的命令，再在同一个终端里启动 codex。</p>
-          <code className="agentPairingCommand">{codexCommand}</code>
-          <div className="agentPairingActions">
-            <button
-              className="parentSecondaryAction"
-              type="button"
-              onClick={() =>
-                void copyText(codexCommand, 'Codex 命令已复制，请在终端运行。')
-              }
-            >
-              复制 Codex 命令
-            </button>
-          </div>
-          <p>在 ChatGPT 桌面端里用 Codex 时，App 通常读不到终端里设置的变量。请把下面这段加进 ~/.codex/config.toml，再重启 App。这段配置含密钥，请勿分享。</p>
-          <code className="agentPairingCommand">{codexToml}</code>
-          <div className="agentPairingActions">
-            <button
-              className="parentSecondaryAction"
-              type="button"
-              onClick={() =>
-                void copyText(codexToml, 'Codex 配置已复制，请勿分享。')
-              }
-            >
-              复制 Codex 配置
-            </button>
-          </div>
-        </details>
-        <div className="agentMcpField">
-          <span>发给你的 AI 的入园消息</span>
-          <pre className="agentPromptPreview">{mcpPrompt}</pre>
-          <div className="agentPairingActions">
-            <button
-              className="parentPrimaryAction"
-              type="button"
-              onClick={() =>
-                void copyText(
-                  mcpPrompt,
-                  '入园消息已复制，直接发给你的 AI。',
-                )
-              }
-            >
-              复制入园提示词
-            </button>
-            <button
-              className="parentSecondaryAction"
-              type="button"
-              onClick={() => void loadEnrollments(false, enrollmentId)}
-            >
-              刷新 AI 的自我介绍
-            </button>
-          </div>
+        <McpClientGuide origin={origin} token={secret.token} renderCopy={renderAdvancedCopy} />
+        <div className="agentPairingActions">
+          <button
+            className="parentSecondaryAction"
+            type="button"
+            onClick={() => void loadEnrollments(false, enrollmentId)}
+          >
+            刷新 AI 的自我介绍
+          </button>
         </div>
       </div>
     );
@@ -1168,24 +1071,7 @@ export default function AgentEnrollmentPanel({
                 provider === 'mcp' ? (
                   connection ? (
                     <>
-                      <p>在 AI 应用的设置里找到「工具」「连接器」或「MCP」，添加一个连接，名称可以填 OC Kindergarten。如果应用询问连接方式，请选 Streamable HTTP。填完前请留着这个页面。</p>
-                      <div className={styles.copyGroup}>
-                        {copyItem('连接地址', buildMcpEndpointUrl(origin), '复制地址', '贴到应用里填写地址或 URL 的位置。')}
-                        {copyItem('连接密钥', connection.token, '复制密钥', '认证方式选 Bearer，再贴到令牌（Token）栏。密钥请勿分享。')}
-                        <details className={styles.copyFallback}>
-                          <summary>应用只提供「请求头」怎么办？</summary>
-                          {copyItem('请求头的值', 'Bearer ' + connection.token, '复制请求头的值', '把请求头名称填为 Authorization，再粘贴复制的值。')}
-                        </details>
-                      </div>
-                      <details className={styles.copyFallback}>
-                        <summary>用的是 Codex（命令行或 ChatGPT 桌面端）？</summary>
-                        <p>Codex 没有「连接器」页面，按下面做就行。</p>
-                        {copyItem('Codex 设置命令', buildCodexMcpAddCommand({ endpoint: origin, token: connection.token }), '复制命令', '在装着 Codex 的电脑终端里运行，然后在同一个终端里启动 codex。')}
-                        {copyItem('Codex 配置（ChatGPT 桌面端用）', buildCodexMcpConfigToml({ endpoint: origin, token: connection.token }), '复制配置', '在 ChatGPT 桌面端里用 Codex 时，把这段加进 ~/.codex/config.toml 再重启 App。含密钥，请勿分享。')}
-                        {copyItem('Codex 打卡提示（选填）', CODEX_AGENTS_MD_SNIPPET, '复制提示', '加进 ~/.codex/AGENTS.md，Codex 以后干活时会记得同步状态。')}
-                      </details>
-                      <p>保存连接后，打开你平时和 AI 聊天的窗口（用 Codex 就是刚才启动的会话），复制并发送这条消息。</p>
-                      {copyItem('入园消息', buildOnboardingPrompt({ provider: 'mcp', endpoint: origin }), '复制入园消息', '贴到你和 AI 的聊天窗口并发送。')}
+                      <McpClientGuide origin={origin} token={connection.token} renderCopy={copyItem} />
                     </>
                   ) : (
                     <>

@@ -1,0 +1,172 @@
+'use client';
+
+import { useEffect, useState, type ReactNode } from 'react';
+
+import {
+  buildCodexMcpAddCommand,
+  buildCodexMcpConfigToml,
+  buildMcpEndpointUrl,
+  buildMcpServerConfigJson,
+  buildOnboardingPrompt,
+  CODEX_AGENTS_MD_SNIPPET,
+} from '@/lib/agent-provider-catalog';
+import { MCP_CLIENTS, MCP_CLIENT_LABELS, isMcpClient, type McpClient } from '@/lib/mcp-client-guide';
+
+import styles from './ParentOnboarding.module.css';
+
+const STORAGE_KEY = 'oc-kindergarten-mcp-client';
+
+export type CopyRenderer = (label: string, text: string, copyLabel: string, description: string) => ReactNode;
+
+/**
+ * 「其他 AI 应用」入园：先问主人在哪个应用里入园，再只显示那个应用的步骤。
+ * 这次先把 WorkBuddy 写完整；Codex 沿用原来的终端步骤；其他应用用通用说明。
+ */
+export default function McpClientGuide({
+  origin,
+  token,
+  renderCopy,
+}: {
+  origin: string;
+  token: string;
+  renderCopy: CopyRenderer;
+}) {
+  const [client, setClient] = useState<McpClient | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (isMcpClient(saved)) setClient(saved);
+    } catch {
+      // 读不到本地设置时让主人重新选
+    }
+  }, []);
+
+  const choose = (next: McpClient) => {
+    setClient(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // 忽略
+    }
+  };
+
+  const endpointUrl = buildMcpEndpointUrl(origin);
+  const configJson = buildMcpServerConfigJson({ endpoint: origin, token });
+  const onboardingPrompt = buildOnboardingPrompt({ provider: 'mcp', endpoint: origin });
+
+  return (
+    <div className="mcpClientGuide">
+      <fieldset className={styles.providerChoices}>
+        <legend>你要在哪个应用里带 AI 入园？</legend>
+        {MCP_CLIENTS.map((option) => (
+          <label key={option}>
+            <input
+              type="radio"
+              name="mcp-client"
+              value={option}
+              checked={client === option}
+              onChange={() => choose(option)}
+            />
+            <span>{MCP_CLIENT_LABELS[option]}</span>
+          </label>
+        ))}
+      </fieldset>
+
+      {client === null ? <p>先选一下，下面会只显示这个应用的步骤。</p> : null}
+
+      {client === 'workbuddy' ? (
+        <ol className="mcpClientSteps">
+          <li>
+            <strong>打开 WorkBuddy 桌面版。</strong>网页版只有内置连接器，不能添加自定义连接，一定要用电脑上的客户端。
+          </li>
+          <li>
+            <strong>打开添加 MCP 的地方。</strong>点「连接器」→「自定义连接器」，在弹出的「MCP 服务管理」里点「添加 MCP」，会出现一个编辑器。
+            <br />
+            <small>找不到的话：有的版本在左侧「插件」→ 右上角「MCP 服务器」→「配置 MCP」。</small>
+          </li>
+          <li>
+            <strong>粘贴配置，点「保存」。</strong>
+            {renderCopy(
+              'WorkBuddy 配置',
+              configJson,
+              '复制配置',
+              '编辑器里只有示例或是空的：全部换成这段。已经有你自己加过的服务：只把 "oc-kindergarten" 这一段放进 mcpServers 里，别删掉原来的。这段含连接密钥，请勿分享。',
+            )}
+          </li>
+          <li>
+            <strong>点「信任」。</strong>保存后点「返回 MCP 列表」，新加的 oc-kindergarten 一开始是灰色的，会提示首次连接前需要信任。点「信任」，大约半分钟后圆点变绿，卡片上显示启用了几个工具，就是连上了。
+            <br />
+            <small>列表里没有 oc-kindergarten：完全退出 WorkBuddy 再打开。</small>
+          </li>
+          <li>
+            <strong>在 WorkBuddy 里发入园消息。</strong>新建一个对话，把下面这条消息发给它。它会自己完成登记，然后回来这里给它起名、选造型。
+            {renderCopy('入园消息', onboardingPrompt, '复制入园消息', '贴到 WorkBuddy 的对话框并发送。')}
+          </li>
+          <li className="mcpClientTroubleshoot">
+            <details className={styles.copyFallback}>
+              <summary>连不上怎么办？</summary>
+              <ul>
+                <li>圆点一直是灰色：检查是不是还没点「信任」。</li>
+                <li>圆点变红：多半是配置粘贴不完整。重新复制一遍，注意不要有中文引号或多余的逗号，再保存。</li>
+                <li>还是不行：回到这一步点「重新生成连接信息」，用新的配置替换旧的，再信任一次。</li>
+                <li>
+                  也可以直接编辑配置文件：Mac 是 <code>~/.workbuddy/mcp.json</code>，Windows 是
+                  <code>C:\Users\你的用户名\.workbuddy\mcp.json</code>，改完重启 WorkBuddy。
+                </li>
+              </ul>
+            </details>
+          </li>
+        </ol>
+      ) : null}
+
+      {client === 'codex' ? (
+        <>
+          <p>Codex 没有「连接器」页面，按下面做就行。</p>
+          {renderCopy(
+            'Codex 设置命令',
+            buildCodexMcpAddCommand({ endpoint: origin, token }),
+            '复制命令',
+            '在装着 Codex 的电脑终端里运行，然后在同一个终端里启动 codex。',
+          )}
+          {renderCopy(
+            'Codex 配置（ChatGPT 桌面端用）',
+            buildCodexMcpConfigToml({ endpoint: origin, token }),
+            '复制配置',
+            '在 ChatGPT 桌面端里用 Codex 时，把这段加进 ~/.codex/config.toml 再重启 App。含密钥，请勿分享。',
+          )}
+          {renderCopy(
+            'Codex 打卡提示（选填）',
+            CODEX_AGENTS_MD_SNIPPET,
+            '复制提示',
+            '加进 ~/.codex/AGENTS.md，Codex 以后干活时会记得同步状态。',
+          )}
+          <p>在刚才启动的 codex 会话里，复制并发送这条消息。</p>
+          {renderCopy('入园消息', onboardingPrompt, '复制入园消息', '贴到 codex 会话里并发送。')}
+        </>
+      ) : null}
+
+      {client === 'other' ? (
+        <>
+          <p>
+            在 AI 应用的设置里找到「工具」「连接器」或「MCP」，添加一个连接，名称可以填 OC Kindergarten。如果应用询问连接方式，请选 Streamable HTTP。填完前请留着这个页面。
+          </p>
+          <div className={styles.copyGroup}>
+            {renderCopy('连接地址', endpointUrl, '复制地址', '贴到应用里填写地址或 URL 的位置。')}
+            {renderCopy('连接密钥', token, '复制密钥', '认证方式选 Bearer，再贴到令牌（Token）栏。密钥请勿分享。')}
+            <details className={styles.copyFallback}>
+              <summary>应用只提供「请求头」怎么办？</summary>
+              {renderCopy('请求头的值', `Bearer ${token}`, '复制请求头的值', '把请求头名称填为 Authorization，再粘贴复制的值。')}
+            </details>
+            <details className={styles.copyFallback}>
+              <summary>应用要求粘贴 JSON 配置怎么办？</summary>
+              {renderCopy('JSON 配置', configJson, '复制 JSON 配置', '粘贴到应用的 MCP 配置里。含密钥，请勿分享。')}
+            </details>
+          </div>
+          <p>保存连接后，打开你平时和 AI 聊天的窗口，复制并发送这条消息。</p>
+          {renderCopy('入园消息', onboardingPrompt, '复制入园消息', '贴到你和 AI 的聊天窗口并发送。')}
+        </>
+      ) : null}
+    </div>
+  );
+}

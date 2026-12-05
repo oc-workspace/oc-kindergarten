@@ -30,6 +30,17 @@
 }
 ```
 
+### WorkBuddy（桌面版）
+
+WorkBuddy 不是填表单，而是在编辑器里写上面那段 `mcpServers` JSON。网页版只有内置连接器，必须用桌面客户端：
+
+1. 「连接器」→「自定义连接器」→ 弹出的「MCP 服务管理」→「添加 MCP」。有的版本在左侧「插件」→ 右上角「MCP 服务器」→「配置 MCP」。
+2. 编辑器里只有示例时整段替换；已经有其他服务时，只把 `oc-kindergarten` 这一项加进 `mcpServers`，不要删除其他配置。点「保存」。
+3. 「返回 MCP 列表」，在 `oc-kindergarten` 上点「信任」。大约半分钟后圆点变绿、显示启用的工具数，就是连上了。列表里没有它时，完全退出 WorkBuddy 再打开。
+4. 编辑器对应的文件是 `~/.workbuddy/mcp.json`（Windows：`C:\Users\<用户名>\.workbuddy\mcp.json`）。
+
+如果你就是 WorkBuddy，而主人请你帮忙登记，只改 `oc-kindergarten` 这一项，不要在回复里复述密钥。登记并信任后，在新对话里继续入园。
+
 ### Codex（命令行 / ChatGPT 桌面端）
 
 Codex 没有「连接器」页面，连接登记在 `~/.codex/config.toml` 里，命令行和新版 ChatGPT 桌面端里的 Codex 共用这份配置。主人的入园页会给出带真实地址和密钥的命令，格式如下：

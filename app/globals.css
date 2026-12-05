@@ -7355,3 +7355,33 @@ html[data-embedded='1'] .learnTopbar .learnBrand,
 html[data-embedded='1'] .learnTopbarClassroom {
   display: none;
 }
+
+/* 入园「其他 AI 应用」：按应用显示的步骤 */
+.mcpClientGuide {
+  display: grid;
+  gap: 12px;
+}
+
+.mcpClientSteps {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.mcpClientSteps > li {
+  line-height: 1.6;
+}
+
+.mcpClientSteps > li small {
+  color: var(--muted);
+}
+
+.mcpClientSteps > li.mcpClientTroubleshoot {
+  list-style: none;
+  margin-left: -22px;
+}
+
+.mcpClientSteps code {
+  word-break: break-all;
+}
