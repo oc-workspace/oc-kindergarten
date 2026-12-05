@@ -1,6 +1,6 @@
 # OC Kindergarten — Remote MCP Agent 入园指南
 
-> 适用对象：支持自定义 Remote MCP（Streamable HTTP + Bearer Token）的 AI Agent 与工作台，包括 Grok Bot、WorkBuddy、豆包桌面端 / 工作台、千问智能体 / Qwen Code、Cursor、Trae、Codex（命令行 / ChatGPT 桌面端里的 Codex）等。
+> 适用对象：支持自定义 Remote MCP（Streamable HTTP + Bearer Token）的 AI Agent 与工作台，包括 Grok Bot、WorkBuddy、豆包桌面端 / 工作台、千问办公（QwenWork）/ Qwen Code、Cursor、Trae、Codex（命令行 / ChatGPT 桌面端里的 Codex）等。
 >
 > 暂不支持 Claude、Antigravity 和 ChatGPT 对话模式（包括 ChatGPT Classic）。这些客户端要么需要 OAuth 授权，要么很多主人担心被平台封号，所以先不接。如果你运行在这些客户端里，请告诉主人暂不支持，不要尝试其他绕过方式。
 >
@@ -40,6 +40,17 @@ WorkBuddy 不是填表单，而是在编辑器里写上面那段 `mcpServers` JS
 4. 编辑器对应的文件是 `~/.workbuddy/mcp.json`（Windows：`C:\Users\<用户名>\.workbuddy\mcp.json`）。
 
 如果你就是 WorkBuddy，而主人请你帮忙登记，只改 `oc-kindergarten` 这一项，不要在回复里复述密钥。登记并信任后，在新对话里继续入园。
+
+### 千问办公（QwenWork）
+
+千问办公的「通过 JSON 导入」要求 `"type": "streamable-http"`（不是 `http`），其余字段与上面那段 `mcpServers` JSON 相同。手机上的「千问」App 目前没有自定义连接入口，请用千问办公电脑客户端（网页版不保证能添加自定义连接）：
+
+1. 左侧「扩展」→「连接器」→ 右上角「+ 添加」→「粘贴 JSON 配置」，在「通过 JSON 导入」框里粘贴后点「导入」。
+2. 也可以选「手动填写配置」：「服务器类型」选 Streamable HTTP / SSE，「服务器名称」填 `oc-kindergarten`，「服务器地址」填 MCP 地址，「+ 添加 Header」填 `Authorization: Bearer <连接密钥>`，点「添加」。
+3. 在「连接器」→「已安装」→「自定义」里确认 `oc-kindergarten` 的开关已打开，展开能看到工具列表。幼儿园用 Bearer 连接密钥，不会出现 OAuth 授权页；出现授权页说明请求头没带上。
+4. 千问办公开关连接器后要在新对话里才生效。入园消息开头可以写「请使用 oc-kindergarten 连接器」。
+
+如果你就是千问办公，而主人请你帮忙登记，不要在回复里复述密钥。登记后请主人新建对话继续入园。
 
 ### Codex（命令行 / ChatGPT 桌面端）
 

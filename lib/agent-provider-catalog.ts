@@ -333,15 +333,20 @@ export function buildMcpEndpointUrl(endpoint: string): string {
   return `${normalizedOrigin(endpoint)}/api/mcp`;
 }
 
+/**
+ * mcpServers 形式的远程 MCP 配置。
+ * transportType：WorkBuddy 等用 http（默认）；千问办公（QwenWork）的「通过 JSON 导入」要求 streamable-http。
+ */
 export function buildMcpServerConfigJson(options: {
   endpoint: string;
   token: string;
+  transportType?: 'http' | 'streamable-http';
 }): string {
   return JSON.stringify(
     {
       mcpServers: {
         'oc-kindergarten': {
-          type: 'http',
+          type: options.transportType ?? 'http',
           url: buildMcpEndpointUrl(options.endpoint),
           headers: {
             Authorization: `Bearer ${options.token}`,

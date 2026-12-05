@@ -87,6 +87,23 @@ async function main() {
     configJson.mcpServers['oc-kindergarten'].headers.Authorization,
     'Bearer ockg_rt_example_placeholder',
   );
+  // 千问办公的 JSON 导入要求 streamable-http，其余字段不变。
+  const qwenConfigJson = JSON.parse(
+    buildMcpServerConfigJson({
+      endpoint: 'https://kindergarten.example',
+      token: 'ockg_rt_example_placeholder',
+      transportType: 'streamable-http',
+    }),
+  ) as typeof configJson;
+  assert.equal(qwenConfigJson.mcpServers['oc-kindergarten'].type, 'streamable-http');
+  assert.equal(
+    qwenConfigJson.mcpServers['oc-kindergarten'].url,
+    'https://kindergarten.example/api/mcp',
+  );
+  assert.equal(
+    qwenConfigJson.mcpServers['oc-kindergarten'].headers.Authorization,
+    'Bearer ockg_rt_example_placeholder',
+  );
   const hermesPrompt = buildOnboardingPrompt({
     provider: 'hermes',
     endpoint: 'https://kindergarten.example',

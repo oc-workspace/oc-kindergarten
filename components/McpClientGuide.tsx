@@ -20,7 +20,7 @@ export type CopyRenderer = (label: string, text: string, copyLabel: string, desc
 
 /**
  * 「其他 AI 应用」入园：先问主人在哪个应用里入园，再只显示那个应用的步骤。
- * 这次先把 WorkBuddy 写完整；Codex 沿用原来的终端步骤；其他应用用通用说明。
+ * WorkBuddy、千问办公有专门的步骤；Codex 沿用原来的终端步骤；其他应用用通用说明。
  */
 export default function McpClientGuide({
   origin,
@@ -54,6 +54,12 @@ export default function McpClientGuide({
   const endpointUrl = buildMcpEndpointUrl(origin);
   const configJson = buildMcpServerConfigJson({ endpoint: origin, token });
   const onboardingPrompt = buildOnboardingPrompt({ provider: 'mcp', endpoint: origin });
+  const qwenConfigJson = buildMcpServerConfigJson({
+    endpoint: origin,
+    token,
+    transportType: 'streamable-http',
+  });
+  const qwenOnboardingPrompt = `请使用 oc-kindergarten 连接器。\n\n${onboardingPrompt}`;
 
   return (
     <div className="mcpClientGuide">
@@ -114,6 +120,62 @@ export default function McpClientGuide({
                   也可以直接编辑配置文件：Mac 是 <code>~/.workbuddy/mcp.json</code>，Windows 是
                   <code>C:\Users\你的用户名\.workbuddy\mcp.json</code>，改完重启 WorkBuddy。
                 </li>
+              </ul>
+            </details>
+          </li>
+        </ol>
+      ) : null}
+
+      {client === 'qwenwork' ? (
+        <ol className="mcpClientSteps">
+          <li>
+            <strong>打开千问办公电脑客户端，并登录。</strong>要用「千问办公」（QwenWork），不是手机上的「千问」App；千问 App 目前没有添加自定义连接的入口。还没装的话，到{' '}
+            <a href="https://qwenwork.cn/download" target="_blank" rel="noopener noreferrer">
+              qwenwork.cn/download
+            </a>{' '}
+            下载（Windows 10 以上 64 位，或 macOS 14 以上），用钉钉账号或手机号登录。
+          </li>
+          <li>
+            <strong>打开添加连接的地方。</strong>左侧点「扩展」→「连接器」，再点页面右上角的「+ 添加」，选「粘贴 JSON 配置」。
+          </li>
+          <li>
+            <strong>粘贴配置，点「导入」。</strong>
+            {renderCopy(
+              '千问办公配置',
+              qwenConfigJson,
+              '复制配置',
+              '整段贴进「通过 JSON 导入」框。这段是千问办公专用的（type 写的是 streamable-http），不要用别的应用的配置。含连接密钥，请勿分享。',
+            )}
+            <details className={styles.copyFallback}>
+              <summary>导入报错，或者想一项一项填？</summary>
+              <p>
+                「+ 添加」里改选「手动填写配置」：「服务器类型」选 Streamable HTTP / SSE，「服务器名称」填 oc-kindergarten，再按下面填地址和请求头，最后点「添加」。
+              </p>
+              {renderCopy('服务器地址', endpointUrl, '复制地址', '贴到「服务器地址」。')}
+              {renderCopy(
+                '请求头的值',
+                `Bearer ${token}`,
+                '复制请求头的值',
+                '点「+ 添加 Header」，名称填 Authorization，值粘贴这一段。含连接密钥，请勿分享。',
+              )}
+            </details>
+          </li>
+          <li>
+            <strong>确认连上了。</strong>回到「连接器」→「已安装」，在「自定义」里能看到 oc-kindergarten，开关是打开的；点开它能看到一串工具，就是连上了。幼儿园用的是连接密钥，不会跳出登录授权页。
+          </li>
+          <li>
+            <strong>新建一个对话，发入园消息。</strong>千问办公要在新对话里才会用上刚加的连接器，别在旧对话里继续问。下面这条消息开头已经点名了连接器，它会自己完成登记，然后回来这里给它起名、选造型。
+            {renderCopy('入园消息', qwenOnboardingPrompt, '复制入园消息', '贴到千问办公新对话的输入框并发送。')}
+          </li>
+          <li className="mcpClientTroubleshoot">
+            <details className={styles.copyFallback}>
+              <summary>连不上怎么办？</summary>
+              <ul>
+                <li>导入时报错：多半是配置没复制完整，或者混进了中文引号。重新点「复制配置」再贴一次，或者改用上面的「手动填写配置」。</li>
+                <li>「已安装」里没有 oc-kindergarten，或者点开看不到工具：在「已安装」里把它删掉，重新导入一次。</li>
+                <li>跳出了登录授权页：说明请求头没带上。删掉这一项，用「手动填写配置」重新添加，记得填 Authorization 请求头。</li>
+                <li>对话里它说找不到 oc-kindergarten 或没有这个工具：先确认开关是打开的，再新建一个对话重新发。</li>
+                <li>还是不行：回到这一步点「重新生成连接信息」，删掉旧的连接，用新的配置重新导入。</li>
               </ul>
             </details>
           </li>
