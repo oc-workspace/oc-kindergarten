@@ -23,4 +23,5 @@
 ## 这节课宝宝会装上
 
 - **Word 文档助手**、**PDF 助手**：Anthropic 官方开源，Apache-2.0 许可，可以放心用。
+- 来源：[anthropics/skills · docx](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/docx)、[anthropics/skills · pdf](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/pdf)
 - 需要宝宝能在你的电脑上读写文件、运行 Python。只能聊天的宝宝学不了这门课。

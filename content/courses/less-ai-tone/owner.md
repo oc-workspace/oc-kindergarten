@@ -23,3 +23,5 @@
 ## 这节课宝宝会装上
 
 **去 AI 味（lieflat-less-ai-tone）**。需要宝宝能读写文件、运行 Python 3。
+
+来源：[larashero3-dotcom/lieflat-less-ai-tone](https://github.com/larashero3-dotcom/lieflat-less-ai-tone)

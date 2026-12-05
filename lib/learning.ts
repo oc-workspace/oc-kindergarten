@@ -70,7 +70,14 @@ export interface CourseSummary {
   kind: CourseKind;
   estimatedMinutes: number | null;
   suitableAgents: string[];
-  skills: { slug: string; name: string }[];
+  skills: CourseSkillRef[];
+}
+
+export interface CourseSkillRef {
+  slug: string;
+  name: string;
+  sourceUrl: string;
+  author: string;
 }
 
 export interface CourseDetail extends CourseSummary {
@@ -104,17 +111,23 @@ function db() {
 }
 
 async function skillsForCourses(courseIds: string[]) {
-  if (courseIds.length === 0) return new Map<string, { slug: string; name: string }[]>();
+  if (courseIds.length === 0) return new Map<string, CourseSkillRef[]>();
   const rows = await db()
-    .select({ courseId: courseSkills.courseId, slug: skills.slug, name: skills.name })
+    .select({
+      courseId: courseSkills.courseId,
+      slug: skills.slug,
+      name: skills.name,
+      sourceUrl: skills.sourceUrl,
+      author: skills.author,
+    })
     .from(courseSkills)
     .innerJoin(skills, eq(skills.id, courseSkills.skillId))
     .where(and(inArray(courseSkills.courseId, courseIds), eq(skills.status, 'published')))
     .orderBy(asc(courseSkills.sortOrder));
-  const map = new Map<string, { slug: string; name: string }[]>();
+  const map = new Map<string, CourseSkillRef[]>();
   for (const row of rows) {
     const list = map.get(row.courseId) ?? [];
-    list.push({ slug: row.slug, name: row.name });
+    list.push({ slug: row.slug, name: row.name, sourceUrl: row.sourceUrl, author: row.author });
     map.set(row.courseId, list);
   }
   return map;

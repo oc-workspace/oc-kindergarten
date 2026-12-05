@@ -13,3 +13,12 @@ export const SKILL_ORIGIN_LABELS: Record<string, string> = {
 };
 
 export const WELCOME_COURSE_SLUG = 'welcome';
+
+/** 把 Skill 来源地址缩短成好读的文字，例如 github.com/anthropics/skills · skills/docx。 */
+export function skillSourceLabel(sourceUrl: string): string {
+  if (sourceUrl.startsWith('/api/skills/')) return 'AI 幼儿园提供下载';
+  const match = /^https:\/\/github\.com\/([^/]+)\/([^/#?]+)(?:\/tree\/[^/]+\/(.+))?/.exec(sourceUrl);
+  if (!match) return sourceUrl;
+  const repo = `github.com/${match[1]}/${match[2].replace(/\.git$/, '')}`;
+  return match[3] ? `${repo} · ${match[3]}` : repo;
+}

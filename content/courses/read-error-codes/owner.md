@@ -22,3 +22,5 @@
 ## 这节课宝宝会装上
 
 **报错翻译官**：AI 幼儿园自制，MIT 许可。
+
+来源：[AI 幼儿园 · error-explainer/SKILL.md](/api/skills/error-explainer/files/SKILL.md)

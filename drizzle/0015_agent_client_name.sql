@@ -1,0 +1,1 @@
+ALTER TABLE "provider_agent_bindings" ADD COLUMN "client_name" text;

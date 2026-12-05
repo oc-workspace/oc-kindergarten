@@ -149,6 +149,8 @@ export const providerAgentBindings = pgTable(
     agentId: text('agent_id').references(() => agentProfiles.agentId),
     runtimeInstanceId: text('runtime_instance_id').notNull(),
     adapterVersion: text('adapter_version'),
+    // MCP 客户端在 initialize 时自报的名字（如 WorkBuddy），只用来在教室里显示对应 logo
+    clientName: text('client_name'),
     discoveryDraft: jsonb('discovery_draft'),
     status: text('status').notNull(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).defaultNow().notNull(),

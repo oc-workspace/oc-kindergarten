@@ -296,7 +296,7 @@ for (const state of AGENT_TASK_STATES) {
 // 6c. Coincident spawns, narrow front corridor pinch, furniture slit, and floor-lamp corner escape cleanly
 {
   const edgeSim = createClassroom3DSim();
-  // Coincident pair in narrow corridor between diagnostic-repair-station (maxZ=1.82) and front wall (2.25)
+  // Coincident pair in narrow corridor between diagnostic-repair-station (maxZ=1.76) and front wall (2.25)
   edgeSim.syncAgentSlot(0, true, -1.0, 1.9, 0, true);
   edgeSim.syncAgentSlot(1, true, -1.0, 1.9, 0, true);
   // Agent spawned in tight slit between reading-bookshelf and reading-book-bin

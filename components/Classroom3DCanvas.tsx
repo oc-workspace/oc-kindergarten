@@ -102,6 +102,8 @@ import {
   updateRabbitFurPalette,
 } from '@/lib/classroom-3d-rabbit-fur';
 import { getRabbitColorway } from '@/lib/rabbit-appearance';
+import { AGENT_BRAND_ICONS, AGENT_BRAND_LABELS, type AgentBrand } from '@/lib/agent-brand';
+import { CLASSROOM_ZONE_LINKS, zoneLinkForProp, type ClassroomZoneLink } from '@/lib/classroom-zone-links';
 import {
   type CharacterMaterialTextures,
   createCharacterMaterialTextures,
@@ -164,6 +166,8 @@ interface Classroom3DCanvasProps {
   presenceTransport: AvatarPresenceTransport;
   agentSpeech: Record<string, Classroom3DSpeechEntry>;
   canInteractProps: boolean;
+  /** 宝宝 → Agent 品牌，用来在名牌前显示 logo */
+  agentBrands?: Record<string, AgentBrand>;
   onSelectAgent: (agentId: string) => void;
   onStartOwnedControl: (agentId: string) => void;
   onReleaseControl: (reason?: string) => void;
@@ -206,6 +210,25 @@ interface CharacterRigInstance {
   contactShadow: THREE.Mesh;
   lastExpression: TerminalFaceExpression | null;
 }
+
+interface ZoneSignOverlay {
+  zone: ClassroomZoneLink;
+  xPercent: number;
+  yPercent: number;
+}
+
+const ZONE_SIGN_ANCHORS = CLASSROOM_ZONE_LINKS.flatMap((zone) => {
+  const spec = CLASSROOM_3D_FURNITURE.find((item) => item.id === zone.propId);
+  if (!spec) return [];
+  return [
+    {
+      zone,
+      x: (spec.minX + spec.maxX) / 2,
+      y: spec.topY + zone.liftY,
+      z: (spec.minZ + spec.maxZ) / 2,
+    },
+  ];
+});
 
 interface ProjectedOverlayItem {
   id: string;
@@ -650,6 +673,7 @@ export default function Classroom3DCanvas({
   presenceTransport,
   agentSpeech,
   canInteractProps,
+  agentBrands = {},
   onSelectAgent,
   onStartOwnedControl,
   onReleaseControl,
@@ -671,6 +695,7 @@ export default function Classroom3DCanvas({
     DEFAULT_SUNLIGHT_CONFIG,
   );
   const [overlays, setOverlays] = useState<ProjectedOverlayItem[]>([]);
+  const [zoneSigns, setZoneSigns] = useState<ZoneSignOverlay[]>([]);
 
   const ownedAgentIdSet = useMemo(() => new Set(ownedAgentIds), [ownedAgentIds]);
   const isPilotingOwned = controlTarget.kind === 'owned-agent';
@@ -1431,6 +1456,14 @@ export default function Classroom3DCanvas({
         }
       }
 
+      // 平时点书架、写画桌直接进学习区和 Skill 分享区
+      if (!canInteractPropsRef.current) {
+        const zoneHits = raycaster.intersectObjects(envRig.interactiveMeshes, false);
+        const zone = zoneLinkForProp(zoneHits[0]?.object.userData.propId as string | undefined);
+        if (zone) window.location.assign(zone.href);
+        return;
+      }
+
       // Check interactive furniture props when admin panel is active
       if (canInteractPropsRef.current) {
         const propHits = raycaster.intersectObjects(envRig.interactiveMeshes, false);
@@ -2188,6 +2221,28 @@ export default function Classroom3DCanvas({
           }
         }
         setOverlays(nextOverlays);
+
+        const nextZoneSigns: ZoneSignOverlay[] = [];
+        for (const anchor of ZONE_SIGN_ANCHORS) {
+          projVec.set(anchor.x, anchor.y, anchor.z);
+          projVec.project(camera);
+          if (projVec.z > 1) continue;
+          const xPercent = (projVec.x * 0.5 + 0.5) * 100;
+          const yPercent = (-projVec.y * 0.5 + 0.5) * 100;
+          if (xPercent < 2 || xPercent > 98 || yPercent < 4 || yPercent > 98) continue;
+          nextZoneSigns.push({ zone: anchor.zone, xPercent, yPercent });
+        }
+        setZoneSigns((current) =>
+          current.length === nextZoneSigns.length &&
+          current.every(
+            (item, index) =>
+              item.zone.id === nextZoneSigns[index].zone.id &&
+              Math.abs(item.xPercent - nextZoneSigns[index].xPercent) < 0.05 &&
+              Math.abs(item.yPercent - nextZoneSigns[index].yPercent) < 0.05,
+          )
+            ? current
+            : nextZoneSigns,
+        );
       }
 
       animFrame = window.requestAnimationFrame(animate);
@@ -2305,6 +2360,17 @@ export default function Classroom3DCanvas({
       <div className="classroom3DMount" ref={mountRef} />
 
       <div className="classroom3DOverlayLayer" aria-live="polite">
+        {zoneSigns.map((item) => (
+          <a
+            key={item.zone.id}
+            className={`classroomZoneSign is3D is-${item.zone.id}`}
+            href={item.zone.href}
+            title={item.zone.title}
+            style={{ left: `${item.xPercent}%`, top: `${item.yPercent}%` }}
+          >
+            {item.zone.label}
+          </a>
+        ))}
         {overlays.map((item) => (
           <div
             key={item.id}
@@ -2318,6 +2384,17 @@ export default function Classroom3DCanvas({
               if (item.id !== '__visitor_roamer__') onSelectAgent(item.id);
             }}
           >
+            {agentBrands[item.id] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                className="classroom3DNameTagLogo"
+                src={AGENT_BRAND_ICONS[agentBrands[item.id]]}
+                alt={AGENT_BRAND_LABELS[agentBrands[item.id]]}
+                title={AGENT_BRAND_LABELS[agentBrands[item.id]]}
+                width={14}
+                height={14}
+              />
+            ) : null}
             <span>{item.controlled && item.id !== '__visitor_roamer__' ? `${item.name} · 操控中` : item.name}</span>
           </div>
         ))}

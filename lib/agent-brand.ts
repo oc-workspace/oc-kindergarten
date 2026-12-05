@@ -1,0 +1,86 @@
+// 宝宝是用哪种 Agent 程序接进来的（用于在名字前显示 logo）。前后端共用，不依赖 Node 模块。
+import type { AgentProvider } from './provider-binding-contract';
+
+export const AGENT_BRANDS = ['openclaw', 'hermes', 'workbuddy', 'qwen', 'doubao', 'yuanbao', 'mcp'] as const;
+export type AgentBrand = (typeof AGENT_BRANDS)[number];
+
+export const AGENT_BRAND_LABELS: Record<AgentBrand, string> = {
+  openclaw: 'OpenClaw（龙虾）',
+  hermes: 'Hermes',
+  workbuddy: 'WorkBuddy',
+  qwen: '千问',
+  doubao: '豆包',
+  yuanbao: '元宝',
+  mcp: '其他 AI 应用',
+};
+
+export const AGENT_BRAND_ICONS: Record<AgentBrand, string> = {
+  openclaw: '/brands/openclaw-claw.svg',
+  hermes: '/brands/hermes.png',
+  workbuddy: '/brands/workbuddy.svg',
+  qwen: '/brands/qwen.png',
+  doubao: '/brands/doubao.png',
+  yuanbao: '/brands/yuanbao.png',
+  mcp: '/brands/mcp.svg',
+};
+
+export const CLIENT_NAME_MAX = 64;
+
+/** MCP initialize 里的 clientInfo.name 只保留可显示的短文本，不保存版本号以外的任何信息。 */
+export function sanitizeClientName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, CLIENT_NAME_MAX);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+/** 从 MCP JSON-RPC 请求体里取出 initialize 的 clientInfo.name；不是 initialize 时返回 null。 */
+export function initializeClientName(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+  const request = body as { method?: unknown; params?: unknown };
+  if (request.method !== 'initialize') return null;
+  const params = request.params as { clientInfo?: { name?: unknown } } | undefined;
+  return sanitizeClientName(params?.clientInfo?.name);
+}
+
+const CLIENT_NAME_RULES: { brand: AgentBrand; pattern: RegExp }[] = [
+  { brand: 'workbuddy', pattern: /work\s*buddy|codebuddy/i },
+  { brand: 'qwen', pattern: /qwen|qianwen|tongyi|千问|通义/i },
+  { brand: 'doubao', pattern: /doubao|豆包/i },
+  { brand: 'yuanbao', pattern: /yuanbao|元宝/i },
+  { brand: 'hermes', pattern: /hermes/i },
+  { brand: 'openclaw', pattern: /openclaw/i },
+];
+
+export function brandFromClientName(clientName: string | null | undefined): AgentBrand {
+  if (!clientName) return 'mcp';
+  return CLIENT_NAME_RULES.find((rule) => rule.pattern.test(clientName))?.brand ?? 'mcp';
+}
+
+export function brandForBinding(provider: AgentProvider | string, clientName: string | null | undefined): AgentBrand {
+  if (provider === 'openclaw') return 'openclaw';
+  if (provider === 'hermes') return 'hermes';
+  return brandFromClientName(clientName);
+}
+
+const BRAND_PRIORITY: Record<AgentBrand, number> = {
+  openclaw: 0,
+  hermes: 0,
+  workbuddy: 1,
+  qwen: 1,
+  doubao: 1,
+  yuanbao: 1,
+  mcp: 2,
+};
+
+/** 同一只宝宝有多条接入记录时，优先显示更具体的品牌。 */
+export function preferBrand(current: AgentBrand | undefined, next: AgentBrand): AgentBrand {
+  if (!current) return next;
+  return BRAND_PRIORITY[next] < BRAND_PRIORITY[current] ? next : current;
+}
+
+export function isAgentBrand(value: unknown): value is AgentBrand {
+  return typeof value === 'string' && (AGENT_BRANDS as readonly string[]).includes(value);
+}

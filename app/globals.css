@@ -7081,3 +7081,92 @@ button:focus-visible {
     margin-bottom: 8px;
   }
 }
+
+/* 教室功能区标识牌（书架 → 新手学习区，写画桌 → Skill 分享区）与名牌 logo */
+.classroomZoneLayer {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.classroomZoneSign {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 9px;
+  border: 2px solid #9a6431;
+  border-radius: 7px;
+  background: #fff6dc;
+  box-shadow: 0 3px 0 #9a6431, 0 6px 14px rgba(23, 50, 74, 0.18);
+  color: #5a3415;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-decoration: none;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.classroomZoneSign.is-skills {
+  border-color: #7a4fb0;
+  background: #f4ecff;
+  box-shadow: 0 3px 0 #7a4fb0, 0 6px 14px rgba(23, 50, 74, 0.18);
+  color: #45287a;
+}
+
+.classroomZoneSign:hover,
+.classroomZoneSign:focus-visible {
+  transform: translate(-50%, calc(-100% - 2px));
+  background: #ffe9a8;
+}
+
+.classroomZoneSign.is-skills:hover,
+.classroomZoneSign.is-skills:focus-visible {
+  background: #e6d6ff;
+}
+
+.classroomZoneSign.is3D {
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .classroomZoneSign {
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+}
+
+.classroom3DNameTagLogo {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  border-radius: 3px;
+  object-fit: contain;
+  vertical-align: -3px;
+}
+
+.learnCourseSkills {
+  margin: 8px 0 0;
+}
+
+.learnCourseSkillList {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.learnSkillSource {
+  margin-left: 8px;
+  color: var(--muted, #5b6b7a);
+  font-size: 0.9em;
+}
+
+.learnSkillSource a {
+  font-weight: 600;
+  word-break: break-all;
+}

@@ -4,6 +4,8 @@ import {
   getMcpEnrollmentReadinessSnapshot,
   updateMcpEnrollmentDraft,
 } from '@/lib/agent-enrollments';
+import { initializeClientName } from '@/lib/agent-brand';
+import { recordMcpClientName } from '@/lib/agent-brands';
 import { resolveMcpCredential } from '@/lib/agent-event-auth';
 import { resolveAgentStateLiveness } from '@/lib/agent-state-liveness';
 import { STATE_CONFIG, type AgentTaskState } from '@/lib/classroom-runtime';
@@ -146,6 +148,12 @@ export async function POST(request: Request) {
         headers: { 'cache-control': 'no-store' },
       },
     );
+  }
+
+  const clientName = initializeClientName(body);
+  if (clientName) {
+    // 只用于教室显示 logo；记录失败不影响连接
+    await recordMcpClientName(caller, clientName).catch(() => undefined);
   }
 
   const outcome = await handleMcpJsonRpc(body, {

@@ -25,3 +25,5 @@
 ## 这节课宝宝会装上
 
 **小程序起步**：AI 幼儿园自制，MIT 许可。
+
+来源：[AI 幼儿园 · wechat-miniprogram-starter/SKILL.md](/api/skills/wechat-miniprogram-starter/files/SKILL.md)

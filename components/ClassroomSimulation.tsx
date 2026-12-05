@@ -202,6 +202,8 @@ import {
 } from '@/lib/classroom-runtime';
 import { CLASSROOM_NOT_MINE_TIP } from '@/lib/help-tips';
 import FeedbackButton from '@/components/FeedbackButton';
+import { AGENT_BRAND_ICONS, isAgentBrand, type AgentBrand } from '@/lib/agent-brand';
+import { CLASSROOM_ZONE_LINKS, zoneLinkForProp } from '@/lib/classroom-zone-links';
 import ClassroomSkinPicker from '@/components/ClassroomSkinPicker';
 import {
   drawClassroom2DSkinWallDecor,
@@ -251,6 +253,23 @@ const NAME_TAG_MAX_TEXT_WIDTH = 96;
 const NAME_TAG_HORIZONTAL_PADDING = 6;
 const NAME_TAG_VERTICAL_GAP = 3;
 const NAME_TAG_EDGE_MARGIN = 2;
+const NAME_TAG_ICON_SIZE = 10;
+const NAME_TAG_ICON_GAP = 2;
+
+const brandImageCache = new Map<AgentBrand, HTMLImageElement>();
+
+/** 名牌前的 Agent logo；图片还没加载好时返回 null，名牌先不留位置。 */
+function brandImage(brand: AgentBrand | undefined): HTMLImageElement | null {
+  if (!brand || typeof Image === 'undefined') return null;
+  let image = brandImageCache.get(brand);
+  if (!image) {
+    image = new Image();
+    image.decoding = 'async';
+    image.src = AGENT_BRAND_ICONS[brand];
+    brandImageCache.set(brand, image);
+  }
+  return image.complete && image.naturalWidth > 0 ? image : null;
+}
 const SPEECH_BUBBLE_DURATION_MS = 12_000;
 const ADMIN_ONLY_TEST_AGENT_IDS = new Set([
   'agent-scout',
@@ -556,6 +575,7 @@ function fitCanvasText(
 function agentNameTagLayout(
   context: CanvasRenderingContext2D,
   agent: RuntimeAgent,
+  icon: HTMLImageElement | null = null,
 ): AgentNameTagLayout {
   context.font = NAME_TAG_FONT;
   const label = fitCanvasText(
@@ -564,7 +584,8 @@ function agentNameTagLayout(
     NAME_TAG_MAX_TEXT_WIDTH,
   );
   const width = Math.ceil(context.measureText(label).width) +
-    NAME_TAG_HORIZONTAL_PADDING * 2;
+    NAME_TAG_HORIZONTAL_PADDING * 2 +
+    (icon ? NAME_TAG_ICON_SIZE + NAME_TAG_ICON_GAP : 0);
   const preferredX = Math.round(agent.x - width / 2);
   const x = Math.max(
     NAME_TAG_EDGE_MARGIN,
@@ -586,7 +607,8 @@ function agentNameTagLayout(
 function drawAgentNameTag(
   context: CanvasRenderingContext2D,
   agent: RuntimeAgent,
-  layout = agentNameTagLayout(context, agent),
+  icon: HTMLImageElement | null = null,
+  layout = agentNameTagLayout(context, agent, icon),
 ) {
   context.save();
   context.font = NAME_TAG_FONT;
@@ -610,8 +632,18 @@ function drawAgentNameTag(
   context.fill();
   context.stroke();
 
+  const iconSpace = icon ? NAME_TAG_ICON_SIZE + NAME_TAG_ICON_GAP : 0;
+  if (icon) {
+    context.drawImage(
+      icon,
+      x + NAME_TAG_HORIZONTAL_PADDING - 1,
+      y + (NAME_TAG_HEIGHT - NAME_TAG_ICON_SIZE) / 2,
+      NAME_TAG_ICON_SIZE,
+      NAME_TAG_ICON_SIZE,
+    );
+  }
   context.fillStyle = '#17324a';
-  context.fillText(label, x + width / 2, y + NAME_TAG_HEIGHT / 2 + 0.5);
+  context.fillText(label, x + (width + iconSpace) / 2, y + NAME_TAG_HEIGHT / 2 + 0.5);
   context.restore();
 }
 
@@ -1086,6 +1118,8 @@ export default function ClassroomSimulation({
     toAgentViews(agentsRef.current),
   );
   const [profilesReady, setProfilesReady] = useState(false);
+  const agentBrandsRef = useRef<Record<string, AgentBrand>>({});
+  const [agentBrands, setAgentBrands] = useState<Record<string, AgentBrand>>({});
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
@@ -2828,13 +2862,14 @@ export default function ClassroomSimulation({
         selectedAgentIdRef.current,
       );
       for (const { agent } of nameTagLayers) {
+        const icon = brandImage(agentBrandsRef.current[agent.id]);
         if (agent.id === active2DPilotId) {
           drawAgentNameTag(context, {
             ...agent,
             name: `${agent.name} · 操控中`,
-          });
+          }, icon);
         } else {
-          drawAgentNameTag(context, agent);
+          drawAgentNameTag(context, agent, icon);
         }
       }
       if (roam2DRef.current.active) {
@@ -3254,6 +3289,27 @@ export default function ClassroomSimulation({
     [adminPanelOpen, isAdmin, presenceTransition, publishAdminAction],
   );
 
+  const brandAgentKey = agentViews.map((agent) => agent.id).sort().join('|');
+  useEffect(() => {
+    if (!profilesReady) return;
+    let cancelled = false;
+    void fetch('/api/classroom/agent-brands', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: { brands?: Record<string, unknown> } | null) => {
+        if (cancelled || !payload?.brands || typeof payload.brands !== 'object') return;
+        const next: Record<string, AgentBrand> = {};
+        for (const [agentId, brand] of Object.entries(payload.brands)) {
+          if (isAgentBrand(brand)) next[agentId] = brand;
+        }
+        agentBrandsRef.current = next;
+        setAgentBrands(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [profilesReady, brandAgentKey]);
+
   const handleCanvasClick = async (event: ReactMouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas || !ready) return;
@@ -3266,7 +3322,11 @@ export default function ClassroomSimulation({
     const visibleAgents = agentsRef.current.filter((agent) => agent.visible);
     const nameTagLayers = moveSelectedLayerToFront(
       visibleAgents.map((agent) => {
-        const layout = agentNameTagLayout(context, agent);
+        const layout = agentNameTagLayout(
+          context,
+          agent,
+          brandImage(agentBrandsRef.current[agent.id]),
+        );
         return {
           agentId: agent.id,
           bounds: {
@@ -3305,7 +3365,7 @@ export default function ClassroomSimulation({
       return;
     }
 
-    if (!isAdmin || !adminPanelOpen || presenceTransition !== null) return;
+    const adminPropMode = isAdmin && adminPanelOpen && presenceTransition === null;
     const prop = [...PROP_SPECS]
       .reverse()
       .find(
@@ -3316,6 +3376,12 @@ export default function ClassroomSimulation({
           y <= candidate.y + candidate.height,
       );
     if (!prop) return;
+    if (!adminPropMode) {
+      // 书架、写画桌可以直接点进学习区和 Skill 分享区
+      const zone = zoneLinkForProp(prop.id);
+      if (zone) window.location.assign(zone.href);
+      return;
+    }
     await handleTriggerPropAction(prop.actionState);
   };
 
@@ -3771,6 +3837,22 @@ export default function ClassroomSimulation({
                   ];
                 })}
               </div>
+              <nav className="classroomZoneLayer" aria-label="教室功能区">
+                {CLASSROOM_ZONE_LINKS.map((zone) => (
+                  <a
+                    key={zone.id}
+                    className={`classroomZoneSign is-${zone.id}`}
+                    href={zone.href}
+                    title={zone.title}
+                    style={{
+                      left: `${(zone.x2d / WORLD_SIZE.width) * 100}%`,
+                      top: `${(zone.y2d / WORLD_SIZE.height) * 100}%`,
+                    }}
+                  >
+                    {zone.label}
+                  </a>
+                ))}
+              </nav>
               {ready && (
                 <PortalOrInline target={hudPortalTarget}>
                 <div className="classroom3DHud" aria-label="2D 教室漫游控制栏">
@@ -3940,6 +4022,7 @@ export default function ClassroomSimulation({
               presenceTransport={presenceTransportRef.current!}
               agentSpeech={agentSpeech}
               canInteractProps={isAdmin && adminPanelOpen && presenceTransition === null}
+              agentBrands={agentBrands}
               onSelectAgent={handleSelectAgentById}
               onStartOwnedControl={handleStartOwnedControl}
               onReleaseControl={handleReleaseControl}

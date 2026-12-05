@@ -6,7 +6,7 @@ import CourseLearningPanel from '@/components/CourseLearningPanel';
 import LearningTopbar from '@/components/LearningTopbar';
 import MarkdownView from '@/components/MarkdownView';
 import { getPublishedCourse } from '@/lib/learning';
-import { COURSE_KIND_BADGES } from '@/lib/learning-labels';
+import { COURSE_KIND_BADGES, skillSourceLabel } from '@/lib/learning-labels';
 import { authenticatedParentUserId } from '@/lib/parent-session';
 
 export const dynamic = 'force-dynamic';
@@ -41,15 +41,23 @@ export default async function CoursePage({ params }: { params: { slug: string } 
             {course.suitableAgents.length > 0 ? ` · 适合：${course.suitableAgents.join('、')}` : ''}
           </p>
           {course.skills.length > 0 ? (
-            <p className="learnCourseSkills">
-              配套 Skill：
-              {course.skills.map((skill, index) => (
-                <span key={skill.slug}>
-                  {index > 0 ? '、' : ''}
-                  <a href={`/skills/${skill.slug}`}>{skill.name}</a>
-                </span>
-              ))}
-            </p>
+            <div className="learnCourseSkills">
+              <span>配套 Skill：</span>
+              <ul className="learnCourseSkillList">
+                {course.skills.map((skill) => (
+                  <li key={skill.slug}>
+                    <a href={`/skills/${skill.slug}`}>{skill.name}</a>
+                    <span className="learnSkillSource">
+                      来源：
+                      <a href={skill.sourceUrl} target="_blank" rel="noopener noreferrer">
+                        {skillSourceLabel(skill.sourceUrl)} ↗
+                      </a>
+                      {skill.author ? ` · 作者 ${skill.author}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
         </header>
 

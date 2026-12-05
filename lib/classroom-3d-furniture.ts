@@ -1658,16 +1658,16 @@ export function buildClassroom3DEnvironment(): Classroom3DEnvironmentRig {
 
     addBox(g, w - 0.06, h - 0.12, d - 0.04, skyBlueMat, 0, (h - 0.12) / 2 + 0.04, 0, 0.03);
     addBox(g, w, 0.08, d, coralMat, 0, h - 0.04, 0, 0.024);
-    addBox(g, 0.28, 0.18, 0.04, blueTrimMat, 0, 0.18, d / 2 - 0.005, 0.015);
-    for (const sx of [-0.42, 0.42]) {
-      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 14), blueTrimMat);
+    addBox(g, 0.24, 0.12, 0.04, blueTrimMat, 0, h * 0.45, d / 2 - 0.005, 0.015);
+    for (const sx of [-0.34, 0.34]) {
+      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 14), blueTrimMat);
       dial.rotation.x = Math.PI / 2;
-      dial.position.set(sx, 0.2, d / 2 - 0.005);
+      dial.position.set(sx, h * 0.45, d / 2 - 0.005);
       g.add(dial);
     }
-    addBox(g, 0.34, 0.035, 0.06, metalMat, -0.34, h + 0.018, 0.02, 0.01);
-    addBox(g, 0.26, 0.03, 0.04, metalMat, 0.34, h + 0.015, -0.02, 0.01);
-    addBox(g, 0.12, 0.048, 0.056, yellowMat, 0.46, h + 0.024, -0.02, 0.016);
+    addBox(g, 0.3, 0.03, 0.06, metalMat, -0.28, h + 0.015, 0.02, 0.01);
+    addBox(g, 0.22, 0.026, 0.04, metalMat, 0.24, h + 0.013, -0.02, 0.01);
+    addBox(g, 0.1, 0.04, 0.05, yellowMat, 0.42, h + 0.02, -0.02, 0.014);
     repairLampMesh = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), repairLampMat);
     repairLampMesh.position.set(0, h + 0.04, 0);
     g.add(repairLampMesh);
@@ -1692,11 +1692,11 @@ export function buildClassroom3DEnvironment(): Classroom3DEnvironmentRig {
     addBox(g, w - 0.04, h - 0.1, d - 0.04, yellowMat, 0, (h - 0.1) / 2 + 0.04, 0, 0.03);
     addBox(g, w, 0.08, d, tableTopMat, 0, h - 0.04, 0, 0.024);
     addBox(g, w, 0.035, d, coralMat, 0, h - 0.085, 0, 0.012);
-    for (const sx of [-0.38, 0, 0.38]) {
-      addBox(g, 0.28, 0.18, 0.04, blueTrimMat, sx, 0.19, d / 2 - 0.005, 0.016);
-      addBox(g, 0.28, 0.18, 0.04, blueTrimMat, sx, 0.19, -d / 2 + 0.005, 0.016);
+    for (const sx of [-0.34, 0, 0.34]) {
+      addBox(g, 0.24, 0.12, 0.04, blueTrimMat, sx, h * 0.45, d / 2 - 0.005, 0.016);
+      addBox(g, 0.24, 0.12, 0.04, blueTrimMat, sx, h * 0.45, -d / 2 + 0.005, 0.016);
     }
-    syncOrbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 14), syncOrbMat);
+    syncOrbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 14), syncOrbMat);
     syncOrbMesh.position.set(0, h + 0.055, 0);
     g.add(syncOrbMesh);
 
