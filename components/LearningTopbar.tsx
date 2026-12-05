@@ -1,4 +1,5 @@
 import CasdoorSignInButton from '@/components/CasdoorSignInButton';
+import EmbedModeMarker from '@/components/EmbedModeMarker';
 
 type Section = 'learn' | 'skills';
 
@@ -14,11 +15,12 @@ export default function LearningTopbar({
 }) {
   return (
     <header className="learnTopbar">
+      <EmbedModeMarker />
       <a className="parentBrand learnBrand" href="/">
         OC Kindergarten
       </a>
       <nav aria-label="学习区导航">
-        <a href="/">教室</a>
+        <a className="learnTopbarClassroom" href="/">教室</a>
         <a href="/learn" aria-current={active === 'learn' ? 'page' : undefined}>
           新手学习区
         </a>

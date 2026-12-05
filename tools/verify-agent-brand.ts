@@ -13,6 +13,7 @@ import {
   sanitizeClientName,
 } from '../lib/agent-brand';
 import { CLASSROOM_3D_FURNITURE } from '../lib/classroom-3d-layout';
+import { findPath, pointToTile, WALKABILITY } from '../lib/classroom-runtime';
 import { CLASSROOM_ZONE_LINKS, zoneLinkForProp } from '../lib/classroom-zone-links';
 import { skillSourceLabel } from '../lib/learning-labels';
 
@@ -53,6 +54,11 @@ assert.equal(zoneLinkForProp('block-table'), null);
 assert.equal(zoneLinkForProp(undefined), null);
 for (const zone of CLASSROOM_ZONE_LINKS) {
   assert.ok(CLASSROOM_3D_FURNITURE.some((item) => item.id === zone.propId && item.actionState), zone.propId);
+  // 宝宝要站的格子可以走到：从教室中间出发能找到路
+  const [col, row] = zone.standTile2d;
+  assert.equal(WALKABILITY[row]?.[col], 1, `${zone.id} 站位不可走`);
+  assert.ok(findPath(pointToTile({ x: 256, y: 200 }), [col, row]).length > 0, `${zone.id} 走不到`);
+  assert.ok(zone.panelTitle.length > 0);
 }
 
 // 缩小后的两个站不高于宝宝的一半（宝宝约 0.56 m）

@@ -168,6 +168,8 @@ interface Classroom3DCanvasProps {
   canInteractProps: boolean;
   /** 宝宝 → Agent 品牌，用来在名牌前显示 logo */
   agentBrands?: Record<string, AgentBrand>;
+  /** 点书架、写画桌或标识牌：让宝宝走过去并打开对应面板 */
+  onOpenZone?: (zone: ClassroomZoneLink) => void;
   onSelectAgent: (agentId: string) => void;
   onStartOwnedControl: (agentId: string) => void;
   onReleaseControl: (reason?: string) => void;
@@ -674,6 +676,7 @@ export default function Classroom3DCanvas({
   agentSpeech,
   canInteractProps,
   agentBrands = {},
+  onOpenZone,
   onSelectAgent,
   onStartOwnedControl,
   onReleaseControl,
@@ -722,6 +725,8 @@ export default function Classroom3DCanvas({
   const selectedAgentIdRef = useRef(selectedAgentId);
   const agentSpeechRef = useRef(agentSpeech);
   const canInteractPropsRef = useRef(canInteractProps);
+  const onOpenZoneRef = useRef<(zone: ClassroomZoneLink) => void>((zone) => window.location.assign(zone.href));
+  onOpenZoneRef.current = onOpenZone ?? ((zone) => window.location.assign(zone.href));
   const onSelectAgentRef = useRef(onSelectAgent);
   const onStartOwnedControlRef = useRef(onStartOwnedControl);
   const onReleaseControlRef = useRef(onReleaseControl);
@@ -1460,7 +1465,7 @@ export default function Classroom3DCanvas({
       if (!canInteractPropsRef.current) {
         const zoneHits = raycaster.intersectObjects(envRig.interactiveMeshes, false);
         const zone = zoneLinkForProp(zoneHits[0]?.object.userData.propId as string | undefined);
-        if (zone) window.location.assign(zone.href);
+        if (zone) onOpenZoneRef.current(zone);
         return;
       }
 
@@ -2366,6 +2371,11 @@ export default function Classroom3DCanvas({
             className={`classroomZoneSign is3D is-${item.zone.id}`}
             href={item.zone.href}
             title={item.zone.title}
+            onClick={(event) => {
+              if (!onOpenZone || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              onOpenZone(item.zone);
+            }}
             style={{ left: `${item.xPercent}%`, top: `${item.yPercent}%` }}
           >
             {item.zone.label}

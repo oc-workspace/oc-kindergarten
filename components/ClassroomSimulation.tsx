@@ -203,7 +203,8 @@ import {
 import { CLASSROOM_NOT_MINE_TIP } from '@/lib/help-tips';
 import FeedbackButton from '@/components/FeedbackButton';
 import { AGENT_BRAND_ICONS, isAgentBrand, type AgentBrand } from '@/lib/agent-brand';
-import { CLASSROOM_ZONE_LINKS, zoneLinkForProp } from '@/lib/classroom-zone-links';
+import { CLASSROOM_ZONE_LINKS, zoneLinkForProp, type ClassroomZoneLink } from '@/lib/classroom-zone-links';
+import ClassroomZonePanel from '@/components/ClassroomZonePanel';
 import ClassroomSkinPicker from '@/components/ClassroomSkinPicker';
 import {
   drawClassroom2DSkinWallDecor,
@@ -3289,6 +3290,87 @@ export default function ClassroomSimulation({
     [adminPanelOpen, isAdmin, presenceTransition, publishAdminAction],
   );
 
+  const [zonePanel, setZonePanel] = useState<ClassroomZoneLink | null>(null);
+  const zoneTripRef = useRef<{ zoneId: string; agentId: string; timer: number } | null>(null);
+
+  const cancelZoneTrip = useCallback(() => {
+    const trip = zoneTripRef.current;
+    if (!trip) return;
+    window.clearTimeout(trip.timer);
+    const agent = agentsRef.current.find((candidate) => candidate.id === trip.agentId);
+    if (agent?.onArrival) agent.onArrival = null;
+    zoneTripRef.current = null;
+  }, []);
+
+  /** 点功能区：主人的宝宝先走到家具前，到了再打开面板；没有宝宝在教室时直接打开。 */
+  const openZone = useCallback(
+    (zone: ClassroomZoneLink) => {
+      cancelZoneTrip();
+      const owned = ownedAgentIdsRef.current;
+      const candidateIds = [
+        getControlledOwnedAgentId(controlTargetRef.current),
+        selectedAgentIdRef.current,
+        ...Array.from(owned),
+      ].filter((id): id is string => Boolean(id) && owned.has(id as string));
+      const walker = candidateIds
+        .map((id) => agentsRef.current.find((candidate) => candidate.id === id && candidate.visible))
+        .find((candidate): candidate is RuntimeAgent => Boolean(candidate));
+      if (!walker) {
+        setZonePanel(zone);
+        return;
+      }
+
+      if (getControlledOwnedAgentId(controlTargetRef.current) === walker.id) {
+        releaseControlInternal({});
+      }
+      const origin = snapPointToWalkable2D(walker.x, walker.y);
+      walker.x = origin.x;
+      walker.y = origin.y;
+      const route = findPath(pointToTile(origin), [zone.standTile2d[0], zone.standTile2d[1]]);
+      if (route.length === 0) {
+        setZonePanel(zone);
+        return;
+      }
+      const waypoints = route.slice(1).map(tileToAnchor);
+      const arrive = () => {
+        if (zoneTripRef.current?.agentId !== walker.id) return;
+        window.clearTimeout(zoneTripRef.current.timer);
+        zoneTripRef.current = null;
+        walker.direction = 'up';
+        walker.taskState = zone.arrivalState;
+        setAgentViews(toAgentViews(agentsRef.current));
+        setZonePanel(zone);
+      };
+      removeAgentFromActivityWaitQueues(waitQueuesRef.current, walker.id);
+      walker.waitingForState = null;
+      walker.targetPoint = tileToAnchor([zone.standTile2d[0], zone.standTile2d[1]]);
+      walker.path = waypoints;
+      walker.pathIndex = 0;
+      walker.routeLength = Math.max(0, route.length - 1);
+      walker.moving = waypoints.length > 0;
+      walker.onArrival = arrive;
+      // 走太久（被别的动作打断等）也照样打开面板
+      zoneTripRef.current = {
+        zoneId: zone.id,
+        agentId: walker.id,
+        timer: window.setTimeout(() => {
+          if (zoneTripRef.current?.agentId === walker.id) {
+            zoneTripRef.current = null;
+            setZonePanel(zone);
+          }
+        }, 8000),
+      };
+      setClassroomNotice(`${walker.name} 正在走向${zone.label.replace(/^\S+\s/, '')}…`);
+      setAgentViews(toAgentViews(agentsRef.current));
+      if (!walker.moving) arrive();
+    },
+    [cancelZoneTrip, releaseControlInternal],
+  );
+
+  const closeZonePanel = useCallback(() => setZonePanel(null), []);
+
+  useEffect(() => () => cancelZoneTrip(), [cancelZoneTrip]);
+
   const brandAgentKey = agentViews.map((agent) => agent.id).sort().join('|');
   useEffect(() => {
     if (!profilesReady) return;
@@ -3377,9 +3459,9 @@ export default function ClassroomSimulation({
       );
     if (!prop) return;
     if (!adminPropMode) {
-      // 书架、写画桌可以直接点进学习区和 Skill 分享区
+      // 书架、写画桌：宝宝走过去，再打开学习区 / Skill 分享区面板
       const zone = zoneLinkForProp(prop.id);
-      if (zone) window.location.assign(zone.href);
+      if (zone) openZone(zone);
       return;
     }
     await handleTriggerPropAction(prop.actionState);
@@ -3844,6 +3926,11 @@ export default function ClassroomSimulation({
                     className={`classroomZoneSign is-${zone.id}`}
                     href={zone.href}
                     title={zone.title}
+                    onClick={(event) => {
+                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                      event.preventDefault();
+                      openZone(zone);
+                    }}
                     style={{
                       left: `${(zone.x2d / WORLD_SIZE.width) * 100}%`,
                       top: `${(zone.y2d / WORLD_SIZE.height) * 100}%`,
@@ -4023,6 +4110,7 @@ export default function ClassroomSimulation({
               agentSpeech={agentSpeech}
               canInteractProps={isAdmin && adminPanelOpen && presenceTransition === null}
               agentBrands={agentBrands}
+              onOpenZone={openZone}
               onSelectAgent={handleSelectAgentById}
               onStartOwnedControl={handleStartOwnedControl}
               onReleaseControl={handleReleaseControl}
@@ -4034,6 +4122,7 @@ export default function ClassroomSimulation({
             />
           )}
           {loadError && <div className="sceneLoading sceneError">{loadError}</div>}
+          {zonePanel ? <ClassroomZonePanel zone={zonePanel} onClose={closeZonePanel} /> : null}
         </div>
         <div className="classroomNoticeRow">
           <output className="classroomNotice" aria-live="polite">
