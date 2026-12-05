@@ -10,6 +10,15 @@ export const MCP_CLIENT_LABELS: Record<McpClient, string> = {
   other: '其他应用（豆包、元宝、Cursor 等）',
 };
 
+/**
+ * 入园页上能选的应用。Codex 和「其他应用」的步骤还没完善，先不显示（代码保留，之后再开放）。
+ */
+export const VISIBLE_MCP_CLIENTS: readonly McpClient[] = ['workbuddy', 'qwenwork', 'deepseek'];
+
+export function isVisibleMcpClient(value: unknown): value is McpClient {
+  return typeof value === 'string' && (VISIBLE_MCP_CLIENTS as readonly string[]).includes(value);
+}
+
 export function isMcpClient(value: unknown): value is McpClient {
   return typeof value === 'string' && (MCP_CLIENTS as readonly string[]).includes(value);
 }

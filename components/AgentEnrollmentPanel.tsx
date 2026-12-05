@@ -114,7 +114,7 @@ interface RuntimeCommandFormState {
 const PROVIDER_ORDER: readonly AgentProvider[] = ['mcp', 'hermes', 'openclaw'];
 
 const PROVIDER_SUBTITLES: Record<AgentProvider, string> = {
-  mcp: '豆包、WorkBuddy、千问、Cursor、Codex 等，不用装东西（暂不支持 Claude、Antigravity、ChatGPT 对话模式）',
+  mcp: 'WorkBuddy、千问办公、DeepSeek（DeepSeek Harness），按页面步骤添加连接（暂不支持 Claude、Antigravity、ChatGPT 对话模式）',
   hermes: '发一段话给它，它自己装好',
   openclaw: '含 QClaw，发一段话给它，它自己装好',
 };
@@ -124,7 +124,7 @@ const BEGINNER_PROVIDER_ORDER: readonly AgentProvider[] = ['openclaw', 'hermes',
 const BEGINNER_PROVIDER_LABELS: Record<AgentProvider, string> = {
   openclaw: 'OpenClaw / QClaw',
   hermes: 'Hermes',
-  mcp: '其他 AI 应用（豆包、WorkBuddy、Codex 等）',
+  mcp: '其他 AI 应用（WorkBuddy、千问办公、DeepSeek）',
 };
 
 const DEFAULT_COMMAND_FORMS: Record<CliProvider, RuntimeCommandFormState> = {

@@ -86,7 +86,7 @@ export default function BetaGuidePage() {
         <div>
           <h2 id="provider-title">你用的是哪个 AI？</h2>
           <p>
-            「其他 AI 应用」指豆包、WorkBuddy、千问、Cursor、Codex 等，只要应用设置里能添加「连接器」（有时叫「MCP」）就行。Codex（命令行或 ChatGPT 桌面端里的 Codex）没有「连接器」页面，入园页会给你一条终端命令。暂不支持 Claude、Antigravity 和 ChatGPT 对话模式（包括 ChatGPT Classic）。
+            「其他 AI 应用」目前支持 WorkBuddy、千问办公（QwenWork）和 DeepSeek（DeepSeek Harness），入园页会按你选的应用一步步教你。其他应用还在整理步骤，暂时不开放。暂不支持 Claude、Antigravity 和 ChatGPT 对话模式（包括 ChatGPT Classic）。
           </p>
         </div>
         <div className="betaGuideActions">
@@ -127,7 +127,7 @@ export default function BetaGuidePage() {
             <li>
               <strong>2 · 把连接信息填进你的 AI 应用</strong>
               <p>
-                在应用的设置里找到「连接器」（也可能叫「工具」或「MCP」），新建一个，把页面上的「连接地址」和「连接密钥」分别粘贴进去。用 WorkBuddy 或 Codex 的话，在入园页选对应的应用，页面会一步步告诉你怎么做。
+                在入园页选你用的应用（WorkBuddy、千问办公或 DeepSeek），页面会一步步告诉你在哪里添加连接、复制哪些内容。
               </p>
             </li>
             <li>

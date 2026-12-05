@@ -12,7 +12,12 @@ import {
   CODEX_AGENTS_MD_SNIPPET,
   DSH_START_COMMAND,
 } from '@/lib/agent-provider-catalog';
-import { MCP_CLIENTS, MCP_CLIENT_LABELS, isMcpClient, type McpClient } from '@/lib/mcp-client-guide';
+import {
+  MCP_CLIENT_LABELS,
+  VISIBLE_MCP_CLIENTS,
+  isVisibleMcpClient,
+  type McpClient,
+} from '@/lib/mcp-client-guide';
 
 import styles from './ParentOnboarding.module.css';
 
@@ -22,7 +27,7 @@ export type CopyRenderer = (label: string, text: string, copyLabel: string, desc
 
 /**
  * 「其他 AI 应用」入园：先问主人在哪个应用里入园，再只显示那个应用的步骤。
- * WorkBuddy、千问办公、DeepSeek（DSH）有专门的步骤；Codex 沿用原来的终端步骤；其他应用用通用说明。
+ * 目前只开放 WorkBuddy、千问办公、DeepSeek（DSH）三个，各有专门的步骤；Codex 沿用原来的终端步骤；其他应用用通用说明。
  */
 export default function McpClientGuide({
   origin,
@@ -38,7 +43,8 @@ export default function McpClientGuide({
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (isMcpClient(saved)) setClient(saved);
+      // 以前选过 Codex 或「其他应用」的，这两项现在不显示，让主人重新选
+      if (isVisibleMcpClient(saved)) setClient(saved);
     } catch {
       // 读不到本地设置时让主人重新选
     }
@@ -69,7 +75,7 @@ export default function McpClientGuide({
     <div className="mcpClientGuide">
       <fieldset className={styles.providerChoices}>
         <legend>你要在哪个应用里带 AI 入园？</legend>
-        {MCP_CLIENTS.map((option) => (
+        {VISIBLE_MCP_CLIENTS.map((option) => (
           <label key={option}>
             <input
               type="radio"
