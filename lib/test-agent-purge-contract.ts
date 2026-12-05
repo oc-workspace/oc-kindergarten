@@ -137,9 +137,14 @@ export function isEnrollmentPurgeEligible(status: string): boolean {
 
 export interface TestAgentArchiveInput {
   agentIds: string[];
+  /** 没有档案的入园申请（例如「等待确认」），管理员归档后可以彻底删除 */
+  enrollmentIds: string[];
 }
 
-/** 管理员归档请求：{ action: 'archive', agentIds: [...] }，1–100 个去重 agentId。 */
+/**
+ * 管理员归档请求：{ action: 'archive', agentIds?: [...], enrollmentIds?: [...] }。
+ * 两者合计 1–100 个，去重；enrollmentIds 必须是 UUID。
+ */
 export function parseTestAgentArchive(
   input: unknown,
 ): ParseResult<TestAgentArchiveInput> {
@@ -147,12 +152,14 @@ export function parseTestAgentArchive(
   if (input.action !== 'archive') {
     return { ok: false, error: 'action 必须是 archive' };
   }
-  if (!Array.isArray(input.agentIds) || input.agentIds.length === 0) {
-    return { ok: false, error: 'agentIds 必须是非空数组' };
+  const rawAgentIds = input.agentIds ?? [];
+  const rawEnrollmentIds = input.enrollmentIds ?? [];
+  if (!Array.isArray(rawAgentIds) || !Array.isArray(rawEnrollmentIds)) {
+    return { ok: false, error: 'agentIds 与 enrollmentIds 必须是数组' };
   }
   const agentIds: string[] = [];
   const seen = new Set<string>();
-  for (const value of input.agentIds) {
+  for (const value of rawAgentIds) {
     if (
       typeof value !== 'string' ||
       value.trim() !== value ||
@@ -165,11 +172,25 @@ export function parseTestAgentArchive(
     seen.add(value);
     agentIds.push(value);
   }
-  if (agentIds.length > TEST_AGENT_PURGE_MAX_BATCH) {
+  const enrollmentIds: string[] = [];
+  const seenEnrollments = new Set<string>();
+  for (const value of rawEnrollmentIds) {
+    if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
+      return { ok: false, error: 'enrollmentIds 只能包含 UUID 字符串' };
+    }
+    const normalized = value.toLowerCase();
+    if (seenEnrollments.has(normalized)) continue;
+    seenEnrollments.add(normalized);
+    enrollmentIds.push(normalized);
+  }
+  if (agentIds.length + enrollmentIds.length === 0) {
+    return { ok: false, error: '请至少选择一个要归档的 Agent 或入园申请' };
+  }
+  if (agentIds.length + enrollmentIds.length > TEST_AGENT_PURGE_MAX_BATCH) {
     return {
       ok: false,
-      error: `单次最多归档 ${TEST_AGENT_PURGE_MAX_BATCH} 个 Agent`,
+      error: `单次最多归档 ${TEST_AGENT_PURGE_MAX_BATCH} 项`,
     };
   }
-  return { ok: true, value: { agentIds } };
+  return { ok: true, value: { agentIds, enrollmentIds } };
 }

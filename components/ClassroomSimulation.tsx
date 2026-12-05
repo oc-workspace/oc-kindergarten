@@ -3087,6 +3087,55 @@ export default function ClassroomSimulation({
     [loadPurgeableAgents, purgeBusy],
   );
 
+  const handleArchiveEnrollment = useCallback(
+    async (item: PurgeableEnrollmentView) => {
+      if (purgeBusy) return;
+      const label = item.draftDisplayName ?? item.nativeAgentId ?? '新的 Agent';
+      if (
+        !window.confirm(
+          `归档入园申请「${label}」？配对码和这次生成的连接信息会立即失效（效果与家长在家庭页撤销相同）。归档后才可以彻底删除。`,
+        )
+      ) {
+        return;
+      }
+      setPurgeBusy(true);
+      setPurgeError(null);
+      setPurgeStatus(null);
+      try {
+        const response = await fetch('/api/admin/test-agents', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'archive', enrollmentIds: [item.enrollmentId] }),
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          enrollmentResult?: {
+            archivedEnrollmentIds: string[];
+            alreadyArchivedEnrollmentIds: string[];
+            withProfileEnrollmentIds: string[];
+          };
+        };
+        if (!response.ok || !payload.enrollmentResult) {
+          throw new Error(payload.error ?? '归档失败');
+        }
+        const result = payload.enrollmentResult;
+        setPurgeStatus(
+          result.archivedEnrollmentIds.length > 0
+            ? `已归档申请「${label}」，现在可以勾选彻底删除。`
+            : result.withProfileEnrollmentIds.length > 0
+              ? `申请「${label}」已经有档案，请在上面的 Agent 列表里归档。`
+              : `申请「${label}」已经是归档状态。`,
+        );
+        await loadPurgeableAgents();
+      } catch (error) {
+        setPurgeError(notifyError(error, '归档失败'));
+      } finally {
+        setPurgeBusy(false);
+      }
+    },
+    [loadPurgeableAgents, purgeBusy],
+  );
+
   const handlePurgeTestAgents = useCallback(async () => {
     if (
       purgeBusy ||
@@ -4404,7 +4453,7 @@ export default function ClassroomSimulation({
                   彻底删除所选 Agent 的档案、事件、绑定、凭证与入园申请，以及没有档案的未完成 / 已撤销申请，不删除家长账号。删除后 OpenClaw/Hermes 端需先 unpair 再用新配对码重新入园。
                 </p>
                 <p className="sceneHint">
-                  规则：bot 必须<strong>先归档</strong>才能彻底删除。在园 / 暂停的 Agent 显示「需先归档」，可点旁边的「归档」由管理员归档（效果与家长归档相同）；「等待确认」的申请请家长在家庭页撤销；尚未连上 bot 的申请可直接删除。
+                  规则：bot 必须<strong>先归档</strong>才能彻底删除。在园 / 暂停的 Agent 显示「需先归档」，可点旁边的「归档」由管理员归档（效果与家长归档相同）；「等待确认」等未完成的申请也可点「归档」由管理员归档（效果与家长撤销相同，连接信息随之失效）；尚未连上 bot 的申请可直接删除。
                 </p>
                 <h3 className="testAgentPurgeHeading">已入园 Agent</h3>
                 <div className="utilityGroup">
@@ -4483,6 +4532,16 @@ export default function ClassroomSimulation({
                           <code>{item.enrollmentId}</code>
                         </span>
                       </label>
+                      {!item.purgeEligible ? (
+                        <button
+                          type="button"
+                          className="utilityButton testAgentArchiveButton"
+                          onClick={() => void handleArchiveEnrollment(item)}
+                          disabled={purgeBusy}
+                        >
+                          归档
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                   {purgeEnrollments.length === 0 && <li className="sceneHint">暂无未确认的申请</li>}

@@ -4,6 +4,7 @@ import { authorizeAdminRequest } from '@/lib/admin-session';
 import { hasSameOrigin } from '@/lib/owner-mutation-security';
 import {
   archiveAgentsAsAdmin,
+  archiveEnrollmentsAsAdmin,
   listPurgeableAgents,
   listPurgeableEnrollments,
   purgeEnrollmentRecords,
@@ -88,7 +89,7 @@ export async function DELETE(request: Request) {
   return NextResponse.json({ ok: true, result, enrollmentResult });
 }
 
-/** 管理员归档：{ action: 'archive', agentIds }。归档后才能按规则彻底删除。 */
+/** 管理员归档：{ action: 'archive', agentIds?, enrollmentIds? }。归档后才能按规则彻底删除。 */
 export async function PATCH(request: Request) {
   const denied = guard(request);
   if (denied) return denied;
@@ -102,5 +103,6 @@ export async function PATCH(request: Request) {
     );
   }
   const result = await archiveAgentsAsAdmin(parsed.value.agentIds);
-  return NextResponse.json({ ok: true, result });
+  const enrollmentResult = await archiveEnrollmentsAsAdmin(parsed.value.enrollmentIds);
+  return NextResponse.json({ ok: true, result, enrollmentResult });
 }

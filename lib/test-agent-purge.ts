@@ -686,3 +686,88 @@ export async function archiveAgentsAsAdmin(
   if (result.archivedAgentIds.length > 0) await dispatchPendingOutbox();
   return result;
 }
+
+export interface EnrollmentArchiveResult {
+  archivedEnrollmentIds: string[];
+  alreadyArchivedEnrollmentIds: string[];
+  /** 已经有档案的申请：请改用上面的 Agent 归档 */
+  withProfileEnrollmentIds: string[];
+  missingEnrollmentIds: string[];
+}
+
+/**
+ * 管理员归档没有档案的入园申请（草稿、等待配对、等待家长确认），效果与家长在家庭页撤销一致：
+ * 申请改为 archived 并作废配对码；同一运行时身份下未认领的绑定改为 revoked，旧连接密钥随之失效。
+ * 不删除任何记录，归档后才能按规则彻底删除。
+ */
+export async function archiveEnrollmentsAsAdmin(
+  requestedEnrollmentIds: readonly string[],
+): Promise<EnrollmentArchiveResult> {
+  const empty: EnrollmentArchiveResult = {
+    archivedEnrollmentIds: [],
+    alreadyArchivedEnrollmentIds: [],
+    withProfileEnrollmentIds: [],
+    missingEnrollmentIds: [],
+  };
+  if (requestedEnrollmentIds.length === 0) return empty;
+  const { database } = getDatabaseClient();
+  const now = new Date();
+  return database.transaction(async (transaction) => {
+    const rows = await transaction
+      .select({
+        id: agentEnrollments.id,
+        status: agentEnrollments.status,
+        provider: agentEnrollments.provider,
+        runtimeInstanceId: agentEnrollments.runtimeInstanceId,
+        nativeAgentId: agentEnrollments.nativeAgentId,
+      })
+      .from(agentEnrollments)
+      .where(inArray(agentEnrollments.id, [...requestedEnrollmentIds]))
+      .for('update');
+    const withProfile = new Set(
+      (rows.length === 0
+        ? []
+        : await transaction
+            .select({ enrollmentId: agentProfiles.enrollmentId })
+            .from(agentProfiles)
+            .where(inArray(agentProfiles.enrollmentId, rows.map((row) => row.id)))
+      )
+        .map((row) => row.enrollmentId)
+        .filter((id): id is string => id !== null),
+    );
+    const result: EnrollmentArchiveResult = {
+      ...empty,
+      archivedEnrollmentIds: [],
+      missingEnrollmentIds: requestedEnrollmentIds.filter((id) => !rows.some((row) => row.id === id)),
+    };
+    for (const row of rows) {
+      if (withProfile.has(row.id)) {
+        result.withProfileEnrollmentIds.push(row.id);
+        continue;
+      }
+      if (row.status === 'archived') {
+        result.alreadyArchivedEnrollmentIds.push(row.id);
+        continue;
+      }
+      await transaction
+        .update(agentEnrollments)
+        .set({ status: 'archived', pairingCodeHash: null, pairingExpiresAt: null, updatedAt: now })
+        .where(eq(agentEnrollments.id, row.id));
+      if (row.provider && row.runtimeInstanceId && row.nativeAgentId) {
+        await transaction
+          .update(providerAgentBindings)
+          .set({ status: 'revoked', updatedAt: now })
+          .where(
+            and(
+              eq(providerAgentBindings.provider, row.provider),
+              eq(providerAgentBindings.runtimeInstanceId, row.runtimeInstanceId),
+              eq(providerAgentBindings.nativeAgentId, row.nativeAgentId),
+              isNull(providerAgentBindings.agentId),
+            ),
+          );
+      }
+      result.archivedEnrollmentIds.push(row.id);
+    }
+    return result;
+  });
+}

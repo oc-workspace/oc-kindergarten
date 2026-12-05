@@ -166,6 +166,28 @@ assert.equal(parseTestAgentArchive({ action: 'archive', agentIds: [' a'] }).ok, 
 const archiveDeduped = parseTestAgentArchive({ action: 'archive', agentIds: ['a', 'a', 'b'] });
 assert.ok(archiveDeduped.ok);
 assert.deepEqual(archiveDeduped.value.agentIds, ['a', 'b']);
+assert.deepEqual(archiveDeduped.value.enrollmentIds, []);
+// 管理员归档未完成的入园申请：只给 enrollmentIds 也可以，必须是 UUID，大小写归一后去重。
+const enrollmentUuid = '0fad57b2-81ac-473b-b4b0-24ea40642142';
+const enrollmentArchive = parseTestAgentArchive({
+  action: 'archive',
+  enrollmentIds: [enrollmentUuid, enrollmentUuid.toUpperCase()],
+});
+assert.ok(enrollmentArchive.ok);
+assert.deepEqual(enrollmentArchive.value.agentIds, []);
+assert.deepEqual(enrollmentArchive.value.enrollmentIds, [enrollmentUuid]);
+assert.equal(parseTestAgentArchive({ action: 'archive', enrollmentIds: ['not-a-uuid'] }).ok, false);
+assert.equal(parseTestAgentArchive({ action: 'archive', agentIds: [], enrollmentIds: [] }).ok, false);
+assert.equal(parseTestAgentArchive({ action: 'archive', enrollmentIds: 'x' }).ok, false);
+// 申请归档：不删除任何记录，作废配对码，只撤销未认领绑定，跳过已有档案的申请。
+const enrollmentArchiveStart = purgeSource.indexOf('export async function archiveEnrollmentsAsAdmin');
+assert.ok(enrollmentArchiveStart > archiveStart);
+const enrollmentArchiveSource = purgeSource.slice(enrollmentArchiveStart);
+assert.deepEqual(deleteOrderOf(enrollmentArchiveSource), []);
+assert.match(enrollmentArchiveSource, /status: 'archived', pairingCodeHash: null, pairingExpiresAt: null/);
+assert.match(enrollmentArchiveSource, /status: 'revoked'/);
+assert.match(enrollmentArchiveSource, /isNull\(providerAgentBindings\.agentId\)/);
+assert.match(enrollmentArchiveSource, /withProfileEnrollmentIds\.push/);
 assert.deepEqual(deleteOrderOf(enrollmentPurgeSource), [
   'runtimeCredentials',
   'providerAgentBindings',
@@ -206,6 +228,7 @@ assert.match(routeSource, /isTestAgentPurgeEnabled\(\)/);
 assert.match(routeSource, /hasSameOrigin\(request\)/);
 assert.match(routeSource, /export async function PATCH/);
 assert.match(routeSource, /parseTestAgentArchive/);
+assert.match(routeSource, /archiveEnrollmentsAsAdmin\(parsed\.value\.enrollmentIds\)/);
 assert.equal(routeSource.split('rejectCrossOrigin(request)').length - 1, 2);
 
 console.log('verify-test-agent-purge: ok');
