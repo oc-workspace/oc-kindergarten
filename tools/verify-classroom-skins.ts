@@ -16,6 +16,8 @@ import {
   CHRISTMAS_TREE_OBSTACLE,
   CLASSROOM_SKINS,
   getClassroomSkin,
+  NEW_YEAR_BALLOONS_OBSTACLE,
+  newYearBannerYear,
   parseSkinPreferenceInput,
   resolveClassroomSkin,
   sanitizeSkinPreference,
@@ -36,9 +38,38 @@ assert.equal(getClassroomSkin('default').layers.outdoor3D, null, 'default skin h
 
 assert.equal(resolveClassroomSkin('auto', at(12, 4)), 'christmas');
 assert.equal(resolveClassroomSkin('auto', at(12, 1)), 'christmas');
-assert.equal(resolveClassroomSkin('auto', at(12, 31)), 'christmas');
+assert.equal(resolveClassroomSkin('auto', at(12, 25)), 'christmas');
 assert.equal(resolveClassroomSkin('auto', at(11, 30)), 'default');
-assert.equal(resolveClassroomSkin('auto', at(1, 1)), 'default');
+
+// --- New Year (元旦): follows Christmas, runs across the year boundary
+const newYear = getClassroomSkin('newyear');
+assert.equal(newYear.layers.indoor2D, true, 'new year has 2D indoor decor');
+assert.equal(newYear.layers.indoor3D, true, 'new year has 3D indoor decor');
+assert.equal(newYear.layers.outdoor3D?.fireworks, true, 'new year 3D fireworks outside the windows');
+assert.equal(newYear.layers.outdoor3D?.snowfall, false, 'new year has no snowfall');
+for (const [m, d] of [[12, 26], [12, 31], [1, 1], [1, 3]] as const) {
+  assert.equal(resolveClassroomSkin('auto', at(m, d)), 'newyear', `auto ${m}/${d} is New Year`);
+}
+assert.equal(resolveClassroomSkin('auto', at(1, 4)), 'default');
+assert.equal(resolveClassroomSkin('newyear', at(7, 15)), 'newyear', 'manual New Year ignores season');
+assert.equal(sanitizeSkinPreference('newyear'), 'newyear');
+assert.equal(newYearBannerYear(at(12, 28)), 2027, 'December banner shows next year');
+assert.equal(newYearBannerYear(new Date(2027, 0, 2)), 2027, 'January banner shows this year');
+assert.deepEqual(newYear.obstacles, [NEW_YEAR_BALLOONS_OBSTACLE]);
+assert.deepEqual(
+  NEW_YEAR_BALLOONS_OBSTACLE.tiles2D,
+  CHRISTMAS_TREE_OBSTACLE.tiles2D,
+  'balloons block the same 2D corner as the tree (walking was already checked there)',
+);
+{
+  const a = NEW_YEAR_BALLOONS_OBSTACLE.world3D;
+  const b = CHRISTMAS_TREE_OBSTACLE.world3D;
+  assert.deepEqual([a.minX, a.maxX, a.minZ, a.maxZ], [b.minX, b.maxX, b.minZ, b.maxZ], 'same 3D footprint as the tree');
+  const scene2D = readFileSync('lib/classroom-2d-scene.ts', 'utf8');
+  assert.ok(scene2D.includes("skinId === 'newyear'"), '2D scene draws New Year decor');
+  const scene3D = readFileSync('lib/classroom-3d-skins.ts', 'utf8');
+  assert.match(scene3D, /case 'newyear':\s*return buildNewYearLayer\(host\)/, '3D builder knows the New Year layer');
+}
 assert.equal(resolveClassroomSkin('auto', at(7, 15)), 'default');
 assert.equal(resolveClassroomSkin('christmas', at(7, 15)), 'christmas', 'manual skin ignores season');
 assert.equal(resolveClassroomSkin('default', at(12, 24)), 'default', 'manual default beats season');
@@ -170,6 +201,7 @@ setDecorBlockedTiles([]);
 // --- Admin-only skin setting: strict input parsing (no silent fallback)
 assert.deepEqual(parseSkinPreferenceInput({ preference: 'auto' }), { ok: true, preference: 'auto' });
 assert.deepEqual(parseSkinPreferenceInput({ preference: 'christmas' }), { ok: true, preference: 'christmas' });
+assert.deepEqual(parseSkinPreferenceInput({ preference: 'newyear' }), { ok: true, preference: 'newyear' });
 for (const bad of [{ preference: 'halloween' }, { preference: 1 }, {}, null, 'christmas']) {
   assert.equal(parseSkinPreferenceInput(bad).ok, false, `rejects ${JSON.stringify(bad)}`);
 }

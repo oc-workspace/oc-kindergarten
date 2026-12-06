@@ -12,7 +12,7 @@
  * plus its layer builders.
  */
 
-export type ClassroomSkinId = 'default' | 'christmas';
+export type ClassroomSkinId = 'default' | 'christmas' | 'newyear';
 export type ClassroomSkinPreference = 'auto' | ClassroomSkinId;
 
 export interface ClassroomSkinSeason {
@@ -44,6 +44,21 @@ export const CHRISTMAS_TREE_OBSTACLE: ClassroomSkinObstacle = {
   ],
 };
 
+/** 元旦：气球束和礼物占同一个角落（和圣诞树同一块地方，两个皮肤不会同时出现）。 */
+export const NEW_YEAR_BALLOONS_OBSTACLE: ClassroomSkinObstacle = {
+  id: 'newyear-balloons',
+  world3D: { minX: 3.16, maxX: 3.96, minZ: 1.42, maxZ: 2.2, topY: 1.6 },
+  tiles2D: [
+    [15, 7],
+    [15, 8],
+  ],
+};
+
+/** 元旦横幅上写的年份：12 月里写明年，1 月写今年。 */
+export function newYearBannerYear(now: Date = new Date()): number {
+  return now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
+}
+
 export interface ClassroomSkinDefinition {
   id: ClassroomSkinId;
   label: string;
@@ -56,6 +71,8 @@ export interface ClassroomSkinDefinition {
       snowfall: boolean;
       sillSnow: boolean;
       snowyScenery: boolean;
+      /** 窗外放烟花（晚上更亮） */
+      fireworks?: boolean;
     } | null;
     indoor3D: boolean;
     indoor2D: boolean;
@@ -79,13 +96,27 @@ export const CLASSROOM_SKINS: readonly ClassroomSkinDefinition[] = [
     label: '圣诞节',
     emoji: '🎄',
     description: '3D：窗外飘雪、窗台积雪与室内圣诞装饰；2D：室内圣诞装饰。',
-    season: { startMonth: 12, startDay: 1, endMonth: 12, endDay: 31 },
+    // 26 号起自动换成元旦
+    season: { startMonth: 12, startDay: 1, endMonth: 12, endDay: 25 },
     layers: {
       outdoor3D: { snowfall: true, sillSnow: true, snowyScenery: true },
       indoor3D: true,
       indoor2D: true,
     },
     obstacles: [CHRISTMAS_TREE_OBSTACLE],
+  },
+  {
+    id: 'newyear',
+    label: '元旦',
+    emoji: '🎆',
+    description: '3D：窗外放烟花、室内红灯笼、新年横幅、彩旗和气球；2D：室内新年装饰。',
+    season: { startMonth: 12, startDay: 26, endMonth: 1, endDay: 3 },
+    layers: {
+      outdoor3D: { snowfall: false, sillSnow: false, snowyScenery: false, fireworks: true },
+      indoor3D: true,
+      indoor2D: true,
+    },
+    obstacles: [NEW_YEAR_BALLOONS_OBSTACLE],
   },
 ] as const;
 

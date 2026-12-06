@@ -6,7 +6,7 @@
  * Everything is drawn procedurally with integer fillRect calls to match the pixel art.
  */
 import type { ClassroomSkyPhase } from './classroom-3d-sunlight';
-import { type ClassroomSkinId, getClassroomSkin } from './classroom-skins';
+import { type ClassroomSkinId, getClassroomSkin, newYearBannerYear } from './classroom-skins';
 
 /** Window on the top (door) wall, right of the entrance door (door spans x 296..360). */
 export const CLASSROOM_2D_WINDOW = { x: 398, y: 9, w: 88, h: 45 } as const;
@@ -212,9 +212,201 @@ function drawChristmasTree(ctx: Ctx, baseX: number, baseY: number, timeMs: numbe
   rect(ctx, baseX - 3, sy, 7, 3, starOn ? '#ffd45a' : '#ffe48a');
 }
 
+// ------------------------------------------------------------- New Year (元旦)
+
+const NY_RED = '#e03a3a';
+const NY_DARK_RED = '#b82a2a';
+const NY_GOLD = '#f2c440';
+const NY_DARK_GOLD = '#c99a1e';
+
+/** 3×5 pixel digits for the banner year. */
+const PIXEL_DIGITS: Record<string, readonly string[]> = {
+  '0': ['111', '101', '101', '101', '111'],
+  '1': ['010', '110', '010', '010', '111'],
+  '2': ['111', '001', '111', '100', '111'],
+  '3': ['111', '001', '111', '001', '111'],
+  '4': ['101', '101', '111', '001', '001'],
+  '5': ['111', '100', '111', '001', '111'],
+  '6': ['111', '100', '111', '101', '111'],
+  '7': ['111', '001', '010', '010', '010'],
+  '8': ['111', '101', '111', '101', '111'],
+  '9': ['111', '101', '111', '001', '111'],
+};
+
+function drawPixelNumber(ctx: Ctx, text: string, cx: number, topY: number, scale: number, color: string) {
+  const digitW = 3 * scale;
+  const gap = scale;
+  const totalW = text.length * digitW + (text.length - 1) * gap;
+  let x = Math.round(cx - totalW / 2);
+  for (const ch of text) {
+    const rows = PIXEL_DIGITS[ch];
+    if (rows) {
+      rows.forEach((row, ry) => {
+        for (let rx = 0; rx < 3; rx += 1) {
+          if (row[rx] === '1') rect(ctx, x + rx * scale, topY + ry * scale, scale, scale, color);
+        }
+      });
+    }
+    x += digitW + gap;
+  }
+}
+
+/** Red / gold pennant bunting that sags between nails, like the Christmas garland. */
+function drawPennantBunting(ctx: Ctx, fromX: number, toX: number, topY: number) {
+  const swagW = 32;
+  for (let x = fromX; x < toX; x += 1) {
+    const local = ((x - fromX) % swagW) / swagW;
+    const sag = Math.round(Math.sin(local * Math.PI) * 4);
+    rect(ctx, x, topY + sag, 1, 1, '#9a6b2f');
+    const offset = (x - fromX) % 8;
+    if (offset === 1) {
+      const flag = Math.floor((x - fromX) / 8);
+      const color = flag % 2 === 0 ? NY_RED : NY_GOLD;
+      // Downward triangle: 6 px wide, 5 px tall
+      for (let r = 0; r < 5; r += 1) {
+        const half = Math.max(0, 3 - Math.ceil(r * 0.7));
+        rect(ctx, x + 3 - half, topY + sag + 1 + r, half * 2 || 1, 1, color);
+      }
+    }
+  }
+}
+
+function drawLantern(ctx: Ctx, cx: number, topY: number, timeMs: number, phase: number) {
+  const sway = Math.round(Math.sin(timeMs / 700 + phase) * 1.2);
+  const x = cx + sway;
+  rect(ctx, cx, topY, 1, 7, '#9a6b2f');
+  rect(ctx, x - 3, topY + 7, 7, 2, NY_DARK_GOLD);
+  const widths = [8, 10, 12, 12, 12, 12, 12, 10, 8];
+  widths.forEach((w, r) => {
+    const y = topY + 9 + r;
+    rect(ctx, x - w / 2 + 0.5, y, w, 1, r % 4 === 1 ? NY_DARK_RED : NY_RED);
+  });
+  // Vertical ribs + a warm highlight
+  rect(ctx, x - 2, topY + 10, 1, 7, NY_DARK_RED);
+  rect(ctx, x + 3, topY + 10, 1, 7, NY_DARK_RED);
+  rect(ctx, x - 4, topY + 12, 1, 3, '#ff7a6a');
+  rect(ctx, x - 3, topY + 18, 7, 2, NY_DARK_GOLD);
+  // Tassel
+  rect(ctx, x, topY + 20, 1, 2, NY_GOLD);
+  rect(ctx, x - 1, topY + 22, 3, 4, NY_GOLD);
+}
+
+function drawNewYearBanner(ctx: Ctx, cx: number, topY: number, year: number) {
+  const w = 78;
+  const h = 22;
+  const x = Math.round(cx - w / 2);
+  // Hanging strings from the bunting line
+  rect(ctx, x + 6, 2, 1, topY - 2, '#9a6b2f');
+  rect(ctx, x + w - 7, 2, 1, topY - 2, '#9a6b2f');
+  rect(ctx, x + 1, topY + 2, w, h, 'rgba(90, 30, 20, 0.22)');
+  rect(ctx, x, topY, w, h, NY_RED);
+  rect(ctx, x + 2, topY + 2, w - 4, 1, NY_GOLD);
+  rect(ctx, x + 2, topY + h - 3, w - 4, 1, NY_GOLD);
+  rect(ctx, x + 2, topY + 2, 1, h - 4, NY_GOLD);
+  rect(ctx, x + w - 3, topY + 2, 1, h - 4, NY_GOLD);
+  drawPixelNumber(ctx, String(year), cx, topY + 6, 2, NY_GOLD);
+  // Little sparkles either side of the year
+  for (const sx of [x + 9, x + w - 10]) {
+    rect(ctx, sx - 2, topY + 10, 5, 1, '#ffe9a0');
+    rect(ctx, sx, topY + 8, 1, 5, '#ffe9a0');
+  }
+  // Tassels on the bottom corners
+  for (const tx of [x + 3, x + w - 4]) {
+    rect(ctx, tx, topY + h, 1, 2, NY_GOLD);
+    rect(ctx, tx - 1, topY + h + 2, 3, 3, NY_GOLD);
+  }
+}
+
+/** Red paper-cut window flower (窗花). */
+function drawPaperCut(ctx: Ctx, cx: number, cy: number) {
+  const c = 'rgba(214, 48, 48, 0.92)';
+  const pattern = [
+    '000111000',
+    '011101110',
+    '011010110',
+    '110111011',
+    '101101101',
+    '110111011',
+    '011010110',
+    '011101110',
+    '000111000',
+  ];
+  pattern.forEach((row, ry) => {
+    for (let rx = 0; rx < 9; rx += 1) if (row[rx] === '1') rect(ctx, cx - 4 + rx, cy - 4 + ry, 1, 1, c);
+  });
+}
+
+const NY_LIGHT_COLORS = [NY_RED, NY_GOLD, '#ff9a3c'];
+
+function newYearLight(i: number, timeMs: number): string {
+  const on = (i + Math.floor(timeMs / 500)) % 3 !== 0;
+  return on ? NY_LIGHT_COLORS[i % NY_LIGHT_COLORS.length] : '#7a4a3a';
+}
+
+function drawNewYearWallDecor(ctx: Ctx, timeMs: number) {
+  const win = CLASSROOM_2D_WINDOW;
+  drawPennantBunting(ctx, 2, 292, 1);
+  drawPennantBunting(ctx, 364, 394, 1);
+  drawPennantBunting(ctx, 490, 511, 1);
+  drawNewYearBanner(ctx, 150, 13, newYearBannerYear());
+  // Lanterns either side of the entrance door (door spans x 296..360)
+  drawLantern(ctx, 285, 3, timeMs, 0);
+  drawLantern(ctx, 377, 3, timeMs, 1.7);
+  // Warm lights along the window top and paper cuts on the glass
+  for (let i = 0; i < 12; i += 1) rect(ctx, win.x + 2 + i * 7, win.y - 2, 2, 2, newYearLight(i, timeMs));
+  drawPaperCut(ctx, win.x + 14, win.y + 13);
+  drawPaperCut(ctx, win.x + win.w - 14, win.y + 13);
+}
+
+const BALLOONS: ReadonlyArray<{ dx: number; top: number; color: string; shine: string }> = [
+  { dx: -11, top: 46, color: NY_RED, shine: '#ff8a80' },
+  { dx: -2, top: 54, color: NY_GOLD, shine: '#fff0a8' },
+  { dx: 8, top: 49, color: '#ff8ad8', shine: '#ffd1f0' },
+  { dx: 15, top: 40, color: '#ffffff', shine: '#ffffff' },
+  { dx: 3, top: 39, color: NY_RED, shine: '#ff8a80' },
+];
+
+function drawNewYearBalloons(ctx: Ctx, baseX: number, baseY: number, timeMs: number) {
+  // Gifts
+  rect(ctx, baseX - 20, baseY - 9, 11, 9, NY_RED);
+  rect(ctx, baseX - 15, baseY - 9, 2, 9, NY_GOLD);
+  rect(ctx, baseX - 20, baseY - 6, 11, 2, NY_GOLD);
+  rect(ctx, baseX + 9, baseY - 7, 12, 7, NY_GOLD);
+  rect(ctx, baseX + 14, baseY - 7, 2, 7, NY_RED);
+  // Weight the strings are tied to
+  rect(ctx, baseX - 3, baseY - 5, 7, 5, NY_DARK_GOLD);
+  rect(ctx, baseX - 2, baseY - 6, 5, 1, NY_GOLD);
+  BALLOONS.forEach((b, i) => {
+    const bob = Math.round(Math.sin(timeMs / 900 + i * 1.3) * 1.2);
+    const bx = baseX + b.dx;
+    const by = baseY - b.top + bob;
+    // String: a 1 px line from the knot down to the weight
+    const rows = [5, 7, 9, 9, 9, 9, 9, 7, 5, 3];
+    const knotY = by + rows.length;
+    const steps = Math.max(1, baseY - 6 - (knotY + 1));
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      rect(ctx, Math.round(bx + (baseX - bx) * t), knotY + 1 + s, 1, 1, 'rgba(120, 100, 90, 0.75)');
+    }
+    // Balloon body (9×10 oval) + knot + shine
+    rows.forEach((w, r) => rect(ctx, bx - (w - 1) / 2, by + r, w, 1, b.color));
+    if (b.color === '#ffffff') {
+      rect(ctx, bx - 4, by + 2, 1, 5, '#d9d2e6');
+      rect(ctx, bx + 4, by + 2, 1, 5, '#d9d2e6');
+    }
+    rect(ctx, bx - 2, by + 2, 1, 3, b.shine);
+    rect(ctx, bx - 1, by + 1, 1, 1, b.shine);
+    rect(ctx, bx, knotY, 1, 1, b.color);
+  });
+}
+
 /** Wall-mounted decorations (drawn right after the foundation, door and window). */
 export function drawClassroom2DSkinWallDecor(ctx: Ctx, skinId: ClassroomSkinId, timeMs: number): void {
   if (!getClassroomSkin(skinId).layers.indoor2D) return;
+  if (skinId === 'newyear') {
+    drawNewYearWallDecor(ctx, timeMs);
+    return;
+  }
   if (skinId !== 'christmas') return;
   const win = CLASSROOM_2D_WINDOW;
   drawGarland(ctx, 2, 292, 1, timeMs);
@@ -234,9 +426,19 @@ export function drawClassroom2DSkinWallDecor(ctx: Ctx, skinId: ClassroomSkinId, 
 /** Floor decorations that depth-sort with characters and props. */
 export function getClassroom2DSkinFloorDecor(skinId: ClassroomSkinId): Classroom2DSkinRenderable[] {
   if (!getClassroomSkin(skinId).layers.indoor2D) return [];
-  if (skinId !== 'christmas') return [];
+  // Same corner (and the same blocked tiles) as the Christmas tree
   const baseX = 486;
   const baseY = 278;
+  if (skinId === 'newyear') {
+    return [
+      {
+        sortY: baseY,
+        stableOrder: 90,
+        draw: (ctx, timeMs) => drawNewYearBalloons(ctx, baseX, baseY, timeMs),
+      },
+    ];
+  }
+  if (skinId !== 'christmas') return [];
   return [
     {
       sortY: baseY,
