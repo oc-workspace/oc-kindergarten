@@ -1,0 +1,7 @@
+{
+  "name": "单行兔（最稳）",
+  "description": "全角斜杠当兔耳朵，只占一行，任何手机都不会错位。默认启用。",
+  "renderRisk": "low",
+  "sortOrder": 70,
+  "enabled": true
+}

@@ -5,6 +5,7 @@ export const ADMIN_PAGES = [
   { href: '/admin/tiers', icon: '🏷', label: '等级设置' },
   { href: '/admin/courses', icon: '📚', label: '课程管理' },
   { href: '/admin/feedback', icon: '💌', label: '家长反馈' },
+  { href: '/admin/share-templates', icon: '📣', label: '分享模板' },
 ] as const;
 
 export type AdminPageHref = (typeof ADMIN_PAGES)[number]['href'];

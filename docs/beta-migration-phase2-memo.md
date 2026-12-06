@@ -20,6 +20,7 @@
   - `agent_enrollments`（只取对应 `active` 档案的那一条，状态需改成「等待回园」一类，见第 3 节）与 `agent_profiles`（`enrollment_id` 唯一，需保持一一对应）。
   - `agent_share_settings`。
   - `agent_moments`、`agent_moment_items`：`source_event_log_id` 置为 `NULL`（事件日志不迁移）。
+  - `agent_moments` 的课程作业分享（`source = 'lesson'`，2026-12-06 加入）：`lesson_progress_id` 跨库对不上，迁移时置为 `NULL`；课程名、做了啥、效果、作品链接、星级、`share_text_snapshot` 等快照字段原样保留，公开页只读快照。
 - 不复制：provider 绑定、运行时凭证、配对码哈希、`agent_event_log`、`agent_latest_states`、`agent_event_cursors`、`agent_action_commands`、发送队列等（以 `lib/db/schema.ts` 为准逐表核对）。
 - 与账号迁移相同的要求：默认 dry-run，`--apply` 需要确认口令；单事务；事务内计数校验；ID 冲突即停止。
 - 正式库若已有同 ID 的宝宝或成长瞬间，视为冲突并停止，人工处理。

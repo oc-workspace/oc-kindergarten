@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import postgres from 'postgres';
 
-import { loadLearningContent } from './learning-content.mjs';
+import { loadLearningContent, loadShareTemplates } from './learning-content.mjs';
 
 const LEARNING_FEEDBACK_CATEGORIES = ['Skill 没装上', '课程内容有问题'];
 const FEEDBACK_SEED_KEY = 'learning_feedback_categories_seeded';
@@ -15,14 +15,18 @@ if (!databaseUrl) {
 }
 
 const contentRoot = path.join(process.cwd(), 'content');
-const { skills, courses, errors } = await loadLearningContent(contentRoot);
+const { skills, courses, errors: learningErrors } = await loadLearningContent(contentRoot);
+const { templates: shareTemplates, errors: templateErrors } = await loadShareTemplates(contentRoot);
+const errors = [...learningErrors, ...templateErrors];
 if (errors.length > 0) {
   process.stderr.write(`Learning content is invalid:\n- ${errors.join('\n- ')}\n`);
   process.exit(1);
 }
 
 const sql = postgres(databaseUrl, { max: 1, prepare: false, onnotice: () => {} });
-const summary = { skills: 0, courses: 0, newVersions: 0, archived: 0, skipped: 0 };
+const summary = { skills: 0, courses: 0, newVersions: 0, archived: 0, skipped: 0, shareTemplates: 0 };
+const SHARE_TEMPLATE_SETTING_KEY = 'share.lessonTemplate';
+const DEFAULT_SHARE_TEMPLATE_SLUG = 'bunny-inline';
 
 try {
   await sql.begin(async (tx) => {
@@ -118,6 +122,10 @@ try {
       if (row.current_version_id !== currentVersionId || !latest || latest.content_hash !== course.contentHash) {
         await tx`update courses set current_version_id = ${currentVersionId}, updated_at = now() where id = ${row.id}`;
       }
+      await tx`
+        update course_versions set share_summary = ${course.shareSummary}
+        where id = ${currentVersionId} and share_summary is distinct from ${course.shareSummary}
+      `;
       await tx`delete from course_skills where course_id = ${row.id}`;
       for (const [index, slug] of course.skills.entries()) {
         await tx`
@@ -134,6 +142,39 @@ try {
       returning id
     `;
     summary.archived += archivedCourses.length;
+
+    // 分享模板：只更新 source = 'repo' 的；正文变了版本号加 1；启用 / 停用以后台为准，不覆盖。
+    for (const template of shareTemplates) {
+      const [existing] = await tx`select source, body, version from share_templates where slug = ${template.slug}`;
+      if (existing && existing.source !== 'repo') {
+        summary.skipped += 1;
+        continue;
+      }
+      if (!existing) {
+        await tx`
+          insert into share_templates (slug, name, description, body, render_risk, enabled, sort_order, source, version)
+          values (${template.slug}, ${template.name}, ${template.description}, ${template.body}, ${template.renderRisk},
+            ${template.enabled}, ${template.sortOrder}, 'repo', 1)
+        `;
+      } else {
+        await tx`
+          update share_templates set
+            name = ${template.name}, description = ${template.description}, body = ${template.body},
+            render_risk = ${template.renderRisk}, sort_order = ${template.sortOrder},
+            version = case when body is distinct from ${template.body} then version + 1 else version end,
+            updated_at = case when body is distinct from ${template.body} or name is distinct from ${template.name}
+              or description is distinct from ${template.description} or render_risk is distinct from ${template.renderRisk}
+              or sort_order is distinct from ${template.sortOrder} then now() else updated_at end
+          where slug = ${template.slug}
+        `;
+      }
+      summary.shareTemplates += 1;
+    }
+    await tx`
+      insert into classroom_settings (key, value)
+      values (${SHARE_TEMPLATE_SETTING_KEY}, ${sql.json({ slug: DEFAULT_SHARE_TEMPLATE_SLUG })})
+      on conflict (key) do nothing
+    `;
 
     // 反馈问题类型只补一次：之后管理员改名或停用都以后台为准。
     const [seeded] = await tx`select key from classroom_settings where key = ${FEEDBACK_SEED_KEY}`;
@@ -152,7 +193,8 @@ try {
   });
   process.stdout.write(
     `OC Kindergarten learning content imported: ${summary.skills} skills, ${summary.courses} courses, ` +
-      `${summary.newVersions} new course versions, ${summary.archived} archived, ${summary.skipped} skipped (edited outside repo)\n`,
+      `${summary.newVersions} new course versions, ${summary.shareTemplates} share templates, ${summary.archived} archived, ` +
+      `${summary.skipped} skipped (edited outside repo)\n`,
   );
 } finally {
   await sql.end({ timeout: 5 });

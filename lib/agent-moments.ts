@@ -14,8 +14,14 @@ import {
 import { parseAgentRuntimeEvent } from './agent-event-contract';
 import {
   AGENT_MOMENT_SCHEMA_VERSION,
+  AGENT_MOMENT_KINDS,
+  AGENT_MOMENT_PUBLISH_VISIBILITIES,
+  AGENT_MOMENT_TEMPLATES,
+  MAX_AGENT_MOMENT_ITEMS,
   MAX_AGENT_MOMENT_TEXT_LENGTH,
   MAX_AGENT_MOMENT_TITLE_LENGTH,
+  isPublicAgentMomentSlug,
+  publicMomentContainsBannedField,
   type AgentMomentPublishVisibility,
   type AgentMomentStatus,
   type AgentMomentTemplate,
@@ -24,6 +30,9 @@ import {
   type AgentShareSettingsPatch,
   type CreateAgentMomentInput,
   type PatchAgentMomentInput,
+  type PublicAgentMoment,
+  type PublicAgentMomentItem,
+  type PublicLessonShare,
 } from './agent-moment-contract';
 import type {
   OwnerAgentMoment,
@@ -35,6 +44,12 @@ import {
   mapMomentCandidate,
   sanitizeMomentText,
 } from './agent-moment-sanitizer';
+import {
+  AGENT_APPEARANCE_PRESETS,
+  AGENT_CHARACTER_VARIANTS,
+  type AgentAppearancePreset,
+  type AgentCharacterVariant,
+} from './agent-registry-contract';
 import { getDatabaseClient } from './db/client';
 import {
   agentEnrollments,
@@ -43,6 +58,7 @@ import {
   agentMoments,
   agentProfiles,
   agentShareSettings,
+  parentUsers,
 } from './db/schema';
 
 export type AgentMomentErrorCode =
@@ -119,6 +135,191 @@ function isUuid(value: unknown): value is string {
       value,
     )
   );
+}
+
+function includesValue<T extends string>(
+  values: readonly T[],
+  value: unknown,
+): value is T {
+  return typeof value === 'string' && values.includes(value as T);
+}
+
+function safePublicText(
+  value: unknown,
+  maximum: number,
+): string | null {
+  const sanitized = sanitizeMomentText(value, { maximum });
+  return sanitized.status === 'accepted' ? sanitized.text : null;
+}
+
+/** 课程作业分享的快照（来自 agent_moments 的 lesson 字段）。 */
+interface PublicLessonSnapshot {
+  courseSlug: string | null;
+  courseTitle: string | null;
+  skillName: string | null;
+  workSummary: string | null;
+  workResult: string | null;
+  workUrl: string | null;
+  rating: number | null;
+  ownerName: string | null;
+}
+
+function buildPublicLesson(snapshot: PublicLessonSnapshot): PublicLessonShare | null {
+  const courseTitle = snapshot.courseTitle ? safePublicText(snapshot.courseTitle, 60) : null;
+  const workSummary = snapshot.workSummary ? safePublicText(snapshot.workSummary, 60) : null;
+  if (!courseTitle || !workSummary || !snapshot.courseSlug || !/^[a-z0-9-]{1,80}$/.test(snapshot.courseSlug)) {
+    return null;
+  }
+  const workResult = snapshot.workResult ? safePublicText(snapshot.workResult, 60) : null;
+  const skillName = snapshot.skillName ? safePublicText(snapshot.skillName, 60) : null;
+  const ownerName = snapshot.ownerName ? safePublicText(snapshot.ownerName, 40) : null;
+  // 作品链接入库前已经按规则清洗过；这里再确认一次只放出 https。
+  const workUrl =
+    snapshot.workUrl && /^https:\/\/[^\s]+$/.test(snapshot.workUrl) && snapshot.workUrl.length <= 300
+      ? snapshot.workUrl
+      : null;
+  const rating =
+    snapshot.rating !== null && Number.isInteger(snapshot.rating) && snapshot.rating >= 1 && snapshot.rating <= 5
+      ? snapshot.rating
+      : null;
+  return {
+    courseSlug: snapshot.courseSlug,
+    courseTitle,
+    workSummary,
+    ...(skillName ? { skillName } : {}),
+    ...(workResult ? { workResult } : {}),
+    ...(workUrl ? { workUrl } : {}),
+    ...(rating ? { rating } : {}),
+    ...(ownerName ? { ownerName } : {}),
+  };
+}
+
+interface PublicMomentSnapshot {
+  studentNo?: number | null;
+  lesson?: PublicLessonSnapshot | null;
+  shareSlug: string;
+  displayName: string;
+  characterVariant: string;
+  appearancePreset: string;
+  color: string | null;
+  title: string;
+  ownerCaption: string | null;
+  template: string;
+  visibility: string;
+  publishedAt: Date;
+  items: Array<{
+    position: number;
+    kind: string;
+    title: string;
+    detail: string;
+    occurredAt: Date;
+  }>;
+}
+
+export function buildPublicAgentMoment(
+  snapshot: PublicMomentSnapshot,
+): PublicAgentMoment | null {
+  if (
+    !isPublicAgentMomentSlug(snapshot.shareSlug) ||
+    !includesValue(
+      AGENT_CHARACTER_VARIANTS,
+      snapshot.characterVariant,
+    ) ||
+    !includesValue(
+      AGENT_APPEARANCE_PRESETS,
+      snapshot.appearancePreset,
+    ) ||
+    !includesValue(AGENT_MOMENT_TEMPLATES, snapshot.template) ||
+    !includesValue(
+      AGENT_MOMENT_PUBLISH_VISIBILITIES,
+      snapshot.visibility,
+    ) ||
+    Number.isNaN(snapshot.publishedAt.getTime()) ||
+    (snapshot.lesson
+      ? snapshot.items.length !== 0
+      : snapshot.items.length < 1 ||
+        snapshot.items.length > MAX_AGENT_MOMENT_ITEMS)
+  ) {
+    return null;
+  }
+  const lesson = snapshot.lesson ? buildPublicLesson(snapshot.lesson) : null;
+  if (snapshot.lesson && !lesson) return null;
+  const displayName = safePublicText(snapshot.displayName, 48);
+  const title = safePublicText(
+    snapshot.title,
+    MAX_AGENT_MOMENT_TITLE_LENGTH,
+  );
+  const ownerCaption = snapshot.ownerCaption
+    ? safePublicText(
+        snapshot.ownerCaption,
+        MAX_AGENT_MOMENT_TEXT_LENGTH,
+      )
+    : undefined;
+  if (
+    !displayName ||
+    !title ||
+    (snapshot.ownerCaption !== null && !ownerCaption) ||
+    (snapshot.color !== null &&
+      !/^#[0-9a-fA-F]{6}$/.test(snapshot.color))
+  ) {
+    return null;
+  }
+  const items: PublicAgentMomentItem[] = [];
+  const seenPositions = new Set<number>();
+  for (const item of snapshot.items) {
+    const itemTitle = safePublicText(
+      item.title,
+      MAX_AGENT_MOMENT_TITLE_LENGTH,
+    );
+    const detail = safePublicText(
+      item.detail,
+      MAX_AGENT_MOMENT_TEXT_LENGTH,
+    );
+    if (
+      (item.position !== 1 && item.position !== 2) ||
+      seenPositions.has(item.position) ||
+      !includesValue(AGENT_MOMENT_KINDS, item.kind) ||
+      !itemTitle ||
+      !detail ||
+      Number.isNaN(item.occurredAt.getTime())
+    ) {
+      return null;
+    }
+    seenPositions.add(item.position);
+    items.push({
+      position: item.position,
+      kind: item.kind,
+      title: itemTitle,
+      detail,
+      occurredAt: item.occurredAt.toISOString(),
+    });
+  }
+  items.sort((left, right) => left.position - right.position);
+  const moment: PublicAgentMoment = {
+    schemaVersion: AGENT_MOMENT_SCHEMA_VERSION,
+    shareSlug: snapshot.shareSlug,
+    agent: {
+      displayName,
+      characterVariant:
+        snapshot.characterVariant as AgentCharacterVariant,
+      appearancePreset:
+        snapshot.appearancePreset as AgentAppearancePreset,
+      ...(snapshot.color
+        ? { color: snapshot.color.toLowerCase() }
+        : {}),
+      ...(typeof snapshot.studentNo === 'number' && snapshot.studentNo > 0
+        ? { studentNo: snapshot.studentNo }
+        : {}),
+    },
+    ...(lesson ? { lesson } : {}),
+    title,
+    ...(ownerCaption ? { ownerCaption } : {}),
+    template: snapshot.template,
+    visibility: snapshot.visibility,
+    publishedAt: snapshot.publishedAt.toISOString(),
+    items,
+  };
+  return publicMomentContainsBannedField(moment) ? null : moment;
 }
 
 export function parseOwnerAgentMomentPageQuery(search: URLSearchParams):
@@ -335,6 +536,11 @@ function ownerMomentSelection() {
     characterVariant: agentProfiles.characterVariant,
     appearancePreset: agentProfiles.appearancePreset,
     color: agentProfiles.color,
+    source: agentMoments.source,
+    courseSlugSnapshot: agentMoments.courseSlugSnapshot,
+    courseTitleSnapshot: agentMoments.courseTitleSnapshot,
+    workUrl: agentMoments.workUrl,
+    shareTextSnapshot: agentMoments.shareTextSnapshot,
   };
 }
 
@@ -357,6 +563,11 @@ async function hydrateOwnerMoments(
     characterVariant: string;
     appearancePreset: string;
     color: string | null;
+    source: string;
+    courseSlugSnapshot: string | null;
+    courseTitleSnapshot: string | null;
+    workUrl: string | null;
+    shareTextSnapshot: string | null;
   }>,
   executor: AgentMomentExecutor = getDatabaseClient().database,
 ): Promise<OwnerAgentMoment[]> {
@@ -411,6 +622,17 @@ async function hydrateOwnerMoments(
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     items: itemsByMoment.get(row.id) ?? [],
+    source: row.source === 'lesson' ? ('lesson' as const) : ('activity' as const),
+    ...(row.source === 'lesson'
+      ? {
+          lesson: {
+            courseSlug: row.courseSlugSnapshot,
+            courseTitle: row.courseTitleSnapshot ?? '',
+            ...(row.workUrl ? { workUrl: row.workUrl } : {}),
+            ...(row.shareTextSnapshot ? { shareText: row.shareTextSnapshot } : {}),
+          },
+        }
+      : {}),
   }));
 }
 
@@ -582,6 +804,121 @@ export async function getOwnerAgentMoment(
   return (await hydrateOwnerMoments(rows))[0] ?? null;
 }
 
+export async function getPublicAgentMoment(
+  shareSlug: string,
+): Promise<PublicAgentMoment | null> {
+  if (!isPublicAgentMomentSlug(shareSlug)) return null;
+  const { database } = getDatabaseClient();
+  const rows = await database
+    .select({
+      shareSlug: agentMoments.shareSlug,
+      source: agentMoments.source,
+      title: agentMoments.title,
+      ownerCaption: agentMoments.ownerCaption,
+      template: agentMoments.template,
+      visibility: agentMoments.visibility,
+      publishedAt: agentMoments.publishedAt,
+      courseSlug: agentMoments.courseSlugSnapshot,
+      courseTitle: agentMoments.courseTitleSnapshot,
+      skillName: agentMoments.skillNameSnapshot,
+      workSummary: agentMoments.workSummary,
+      workResult: agentMoments.workResult,
+      workUrl: agentMoments.workUrl,
+      rating: agentMoments.ratingSnapshot,
+      showOwnerName: agentMoments.showOwnerName,
+      ownerName: parentUsers.displayName,
+      displayName: agentProfiles.displayName,
+      studentNo: agentProfiles.studentNo,
+      characterVariant: agentProfiles.characterVariant,
+      appearancePreset: agentProfiles.appearancePreset,
+      color: agentProfiles.color,
+      itemPosition: agentMomentItems.position,
+      itemKind: agentMomentItems.kind,
+      itemTitle: agentMomentItems.titleSnapshot,
+      itemDetail: agentMomentItems.detailSnapshot,
+      itemOccurredAt: agentMomentItems.occurredAtSnapshot,
+    })
+    .from(agentMoments)
+    .innerJoin(
+      agentProfiles,
+      and(
+        eq(agentProfiles.agentId, agentMoments.agentId),
+        eq(agentProfiles.ownerId, agentMoments.ownerId),
+      ),
+    )
+    .innerJoin(
+      agentEnrollments,
+      and(
+        eq(agentEnrollments.id, agentProfiles.enrollmentId),
+        eq(agentEnrollments.parentUserId, agentMoments.ownerId),
+      ),
+    )
+    .innerJoin(parentUsers, eq(parentUsers.id, agentMoments.ownerId))
+    .leftJoin(
+      agentShareSettings,
+      and(
+        eq(agentShareSettings.agentId, agentMoments.agentId),
+        eq(agentShareSettings.ownerId, agentMoments.ownerId),
+      ),
+    )
+    .leftJoin(
+      agentMomentItems,
+      eq(agentMomentItems.momentId, agentMoments.id),
+    )
+    .where(
+      and(
+        eq(agentMoments.shareSlug, shareSlug),
+        eq(agentMoments.status, 'published'),
+        inArray(agentMoments.visibility, ['unlisted', 'public']),
+        // 动态类成长瞬间要求成长册公开；课程作业分享是主人在弹层里主动点「生成分享」，本身就是同意公开。
+        or(
+          eq(agentMoments.source, 'lesson'),
+          eq(agentShareSettings.profileVisibility, 'public'),
+        ),
+      ),
+    )
+    .orderBy(asc(agentMomentItems.position));
+  const row = rows[0];
+  if (!row?.shareSlug || !row.publishedAt) return null;
+  const isLesson = row.source === 'lesson';
+  return buildPublicAgentMoment({
+    shareSlug: row.shareSlug,
+    displayName: row.displayName,
+    studentNo: row.studentNo,
+    characterVariant: row.characterVariant,
+    appearancePreset: row.appearancePreset,
+    color: row.color,
+    title: row.title,
+    ownerCaption: row.ownerCaption,
+    template: row.template,
+    visibility: row.visibility,
+    publishedAt: row.publishedAt,
+    lesson: isLesson
+      ? {
+          courseSlug: row.courseSlug,
+          courseTitle: row.courseTitle,
+          skillName: row.skillName,
+          workSummary: row.workSummary,
+          workResult: row.workResult,
+          workUrl: row.workUrl,
+          rating: row.rating,
+          ownerName: row.showOwnerName ? row.ownerName : null,
+        }
+      : null,
+    items: isLesson
+      ? []
+      : rows
+          .filter((item) => item.itemPosition !== null)
+          .map((item) => ({
+            position: item.itemPosition!,
+            kind: item.itemKind!,
+            title: item.itemTitle!,
+            detail: item.itemDetail!,
+            occurredAt: item.itemOccurredAt!,
+          })),
+  });
+}
+
 function assertOwnerText(
   value: string,
   field: string,
@@ -613,6 +950,12 @@ export async function updateAgentMomentDraft(
     throw new AgentMomentError(
       'invalid_state',
       '已下架内容只读，请复制为新草稿后修改',
+    );
+  }
+  if (current.source === 'lesson') {
+    throw new AgentMomentError(
+      'invalid_state',
+      '课程作业分享不能修改；可以下架后在课程卡片上重新分享',
     );
   }
   const set: {
@@ -850,6 +1193,12 @@ export async function duplicateAgentMoment(
     throw new AgentMomentError(
       'invalid_state',
       '只有已下架内容可以复制为新草稿',
+    );
+  }
+  if (current.source === 'lesson') {
+    throw new AgentMomentError(
+      'invalid_state',
+      '课程作业分享不能复制为草稿；请在课程卡片上重新分享',
     );
   }
   const { database } = getDatabaseClient();

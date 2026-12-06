@@ -1,0 +1,7 @@
+{
+  "name": "日记版（一天三段）",
+  "description": "上午上课、下午做作业、晚上被主人夸，按一天三段来写。",
+  "renderRisk": "low",
+  "sortOrder": 30,
+  "enabled": true
+}

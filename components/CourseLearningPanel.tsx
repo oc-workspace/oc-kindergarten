@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import CasdoorSignInButton from '@/components/CasdoorSignInButton';
 import FeedbackButton from '@/components/FeedbackButton';
 import LessonLights from '@/components/LessonLights';
+import LessonShareDialog from '@/components/LessonShareDialog';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import type { AgentLessonState } from '@/lib/learning';
 import {
@@ -76,6 +77,7 @@ export default function CourseLearningPanel({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingRating, setPendingRating] = useState<number | null>(null);
+  const [sharingProgressId, setSharingProgressId] = useState<string | null>(null);
   const [showManual, setShowManual] = useState(false);
 
   const load = useCallback(async () => {
@@ -359,6 +361,21 @@ export default function CourseLearningPanel({
             <span>你的打分：</span>
             <RatingStars value={selected?.rating ?? null} onChange={(score) => void lessonAction('rate', score)} disabled={busy} />
           </div>
+          {selected?.progressId ? (
+            <div className="learnActionRow">
+              <button
+                type="button"
+                className="parentPrimaryAction"
+                onClick={() => setSharingProgressId(selected.progressId)}
+              >
+                📣 分享这次作业
+              </button>
+              <span className="lessonShareHint">生成一段能直接发微信的文字，末尾带这次作业的公开链接。</span>
+            </div>
+          ) : null}
+          {sharingProgressId ? (
+            <LessonShareDialog lessonProgressId={sharingProgressId} onClose={() => setSharingProgressId(null)} />
+          ) : null}
         </div>
       ) : null}
 

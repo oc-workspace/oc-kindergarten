@@ -802,6 +802,8 @@ export interface AgentLessonState {
   displayName: string;
   status: LessonStatus | null;
   rating: number | null;
+  /** lesson_progress.id，合格后「分享这次作业」用。 */
+  progressId: string | null;
   session: SessionView | null;
 }
 
@@ -816,7 +818,12 @@ export async function getCourseStateForOwner(
   if (agents.length === 0) return [];
   const agentIds = agents.map((agent) => agent.agentId);
   const progressRows = await db()
-    .select({ agentId: lessonProgress.agentId, status: lessonProgress.status, rating: lessonProgress.rating })
+    .select({
+      id: lessonProgress.id,
+      agentId: lessonProgress.agentId,
+      status: lessonProgress.status,
+      rating: lessonProgress.rating,
+    })
     .from(lessonProgress)
     .where(and(eq(lessonProgress.courseId, course.id), inArray(lessonProgress.agentId, agentIds)));
   const sessionRows = await db()
@@ -839,6 +846,7 @@ export async function getCourseStateForOwner(
       displayName: agent.displayName,
       status: (progress?.status as LessonStatus | undefined) ?? null,
       rating: progress?.rating ?? null,
+      progressId: progress?.id ?? null,
       session: session ? toSessionView(session) : null,
     };
   });
@@ -848,7 +856,14 @@ export interface OwnerLearningOverview {
   agents: {
     agentId: string;
     displayName: string;
-    lessons: { courseSlug: string; title: string; status: LessonStatus; rating: number | null; updatedAt: string }[];
+    lessons: {
+      progressId: string;
+      courseSlug: string;
+      title: string;
+      status: LessonStatus;
+      rating: number | null;
+      updatedAt: string;
+    }[];
     skills: {
       skillSlug: string;
       name: string;
@@ -866,6 +881,7 @@ export async function getOwnerLearningOverview(parentUserId: string): Promise<Ow
   const agentIds = agents.map((agent) => agent.agentId);
   const lessonRows = await db()
     .select({
+      progressId: lessonProgress.id,
       agentId: lessonProgress.agentId,
       courseSlug: courses.slug,
       title: courseVersions.title,

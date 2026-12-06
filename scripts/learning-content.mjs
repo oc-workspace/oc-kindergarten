@@ -120,6 +120,7 @@ export function validateCourse(raw, ownerView, agentView, dirSlug, knownSkillSlu
     checkpoints: isStringArray(raw.checkpoints) ? raw.checkpoints : [],
     skills: isStringArray(raw.skills) ? raw.skills : [],
     changeNote: typeof raw.changeNote === 'string' ? raw.changeNote.trim() : null,
+    shareSummary: typeof raw.shareSummary === 'string' && raw.shareSummary.trim() ? raw.shareSummary.trim() : null,
     ownerView: typeof ownerView === 'string' ? ownerView.trim() : '',
     agentView: typeof agentView === 'string' ? agentView.trim() : '',
   };
@@ -138,7 +139,11 @@ export function validateCourse(raw, ownerView, agentView, dirSlug, knownSkillSlu
     errors.push(`${where}: 特色能力课至少要关联一个 Skill`);
   }
   if (SECRET_RE.test(`${course.ownerView}\n${course.agentView}`)) errors.push(`${where}: 内容里疑似有密钥`);
-  const { skills: _skills, status: _status, sortOrder: _sortOrder, ...versioned } = course;
+  if (raw.shareSummary !== undefined && typeof raw.shareSummary !== 'string') errors.push(`${where}: shareSummary 必须是文字`);
+  if (course.shareSummary && Array.from(course.shareSummary).length > 40) errors.push(`${where}: shareSummary 超过 40 字`);
+  if (course.shareSummary && /[\r\n]/.test(course.shareSummary)) errors.push(`${where}: shareSummary 只能写一行`);
+  // shareSummary 只是分享时的默认文案，不算课程内容：改它不产生新版本，导入时直接写到当前版本上。
+  const { skills: _skills, status: _status, sortOrder: _sortOrder, shareSummary: _shareSummary, ...versioned } = course;
   course.contentHash = contentHash(versioned);
   return { course, errors };
 }
@@ -164,6 +169,68 @@ async function readOptional(file) {
   } catch {
     return null;
   }
+}
+
+export const SHARE_TEMPLATE_PLACEHOLDERS = [
+  'babyIntro',
+  'babyName',
+  'courseTitle',
+  'workSummary',
+  'workResult',
+  'ownerQuote',
+  'skillName',
+  'stars',
+  'workUrl',
+  'url',
+];
+const SHARE_TEMPLATE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
+
+/**
+ * 读取 content/share-templates：每套模板一个 .txt（正文）和一个 .json（名称、说明、renderRisk、sortOrder、enabled）。
+ * 正文原样读取，不 trim 每一行（兔子靠行首字符和空格成形），只统一换行、去掉文件末尾的换行。
+ */
+export async function loadShareTemplates(rootDir) {
+  const dir = path.join(rootDir, 'share-templates');
+  const errors = [];
+  const templates = [];
+  const names = await readdir(dir).catch(() => []);
+  for (const name of names.filter((file) => file.endsWith('.txt')).sort()) {
+    const slug = name.slice(0, -4);
+    const where = `share-templates/${slug}`;
+    if (!SHARE_TEMPLATE_SLUG_RE.test(slug)) {
+      errors.push(`${where}: 文件名只能用小写字母、数字和连字符`);
+      continue;
+    }
+    const body = (await readFile(path.join(dir, name), 'utf8')).replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+    let meta;
+    try {
+      meta = JSON.parse(await readFile(path.join(dir, `${slug}.json`), 'utf8'));
+    } catch {
+      errors.push(`${where}.json: 缺少或不是合法 JSON`);
+      continue;
+    }
+    const template = {
+      slug,
+      body,
+      name: requireText(errors, where, meta?.name, 'name', 40),
+      description: typeof meta?.description === 'string' ? meta.description.trim() : '',
+      renderRisk: meta?.renderRisk ?? 'low',
+      sortOrder: Number.isInteger(meta?.sortOrder) ? meta.sortOrder : 0,
+      enabled: meta?.enabled !== false,
+      contentHash: contentHash(body),
+    };
+    if (!['low', 'medium'].includes(template.renderRisk)) errors.push(`${where}: renderRisk 只能是 low / medium`);
+    if (!body.includes('{{url}}')) errors.push(`${where}: 正文必须包含 {{url}}`);
+    if (!body.includes('{{courseTitle}}') && !body.includes('{{workSummary}}')) {
+      errors.push(`${where}: 正文至少要有 {{courseTitle}} 或 {{workSummary}}`);
+    }
+    for (const match of body.matchAll(/\{\{\??([A-Za-z]+)\}\}/g)) {
+      if (!SHARE_TEMPLATE_PLACEHOLDERS.includes(match[1])) errors.push(`${where}: 不认识的占位符 ${match[0]}`);
+    }
+    if (SECRET_RE.test(body)) errors.push(`${where}: 正文里疑似有密钥`);
+    templates.push(template);
+  }
+  return { templates, errors };
 }
 
 export async function loadLearningContent(rootDir) {

@@ -153,6 +153,11 @@ function replaceSensitive(
   return { text: sanitized, redactions: Array.from(redactions) };
 }
 
+/** 文字里命中了哪些敏感规则（不改写文字），供作品链接等需要整段拒绝的地方使用。 */
+export function momentSensitiveKinds(value: string): string[] {
+  return replaceSensitive(value).redactions;
+}
+
 export function sanitizeMomentText(
   value: unknown,
   options: {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import FeedbackButton from '@/components/FeedbackButton';
 import LessonLights from '@/components/LessonLights';
+import LessonShareDialog from '@/components/LessonShareDialog';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import type { OwnerLearningOverview } from '@/lib/learning';
 import {
@@ -21,6 +22,7 @@ export default function AgentLearningSection() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [prompts, setPrompts] = useState<Record<string, string>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [sharingProgressId, setSharingProgressId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -139,6 +141,15 @@ export default function AgentLearningSection() {
                         {LESSON_STATUS_LABELS[lesson.status]}
                         {lesson.status === 'passed' && lesson.rating ? ` · ${'★'.repeat(lesson.rating)}` : ''}
                       </span>
+                      {lesson.status === 'passed' ? (
+                        <button
+                          type="button"
+                          className="parentSecondaryAction lessonShareTrigger"
+                          onClick={() => setSharingProgressId(lesson.progressId)}
+                        >
+                          📣 分享这次作业
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -210,6 +221,9 @@ export default function AgentLearningSection() {
             ) : null}
           </article>
         ))}
+      {sharingProgressId ? (
+        <LessonShareDialog lessonProgressId={sharingProgressId} onClose={() => setSharingProgressId(null)} />
+      ) : null}
     </section>
   );
 }

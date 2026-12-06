@@ -1,6 +1,7 @@
 {
   "title": "看懂 429 这类报错",
   "summary": "Agent 报错了，一串编号看不懂？让宝宝学会把报错翻译成大白话，告诉你下一步怎么办。",
+  "shareSummary": "学会看懂报错编号，再遇到 429 不慌了",
   "kind": "capability",
   "sortOrder": 20,
   "estimatedMinutes": 10,

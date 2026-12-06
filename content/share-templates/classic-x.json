@@ -1,0 +1,7 @@
+{
+  "name": "极简版（仿 X 转发）",
+  "description": "纯文字分段，最像 X 帖子转发到微信的样子。",
+  "renderRisk": "low",
+  "sortOrder": 10,
+  "enabled": true
+}

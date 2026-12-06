@@ -1,6 +1,7 @@
 {
   "title": "写文档去 AI 味",
   "summary": "用 AI 写的文章总有一股「AI 味」？让宝宝学会先检测、再按你的意思改写，读起来更像人写的。",
+  "shareSummary": "帮主人把一篇文章改得不像 AI 写的",
   "kind": "capability",
   "sortOrder": 40,
   "estimatedMinutes": 20,

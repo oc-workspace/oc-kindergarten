@@ -1,3 +1,8 @@
+import type {
+  AgentAppearancePreset,
+  AgentCharacterVariant,
+} from './agent-registry-contract';
+
 export const AGENT_MOMENT_SCHEMA_VERSION = 1 as const;
 
 export const AGENT_SHARE_PROFILE_VISIBILITIES = [
@@ -36,6 +41,7 @@ export const AGENT_MOMENT_KINDS = [
 export const MAX_AGENT_MOMENT_ITEMS = 2;
 export const MAX_AGENT_MOMENT_TITLE_LENGTH = 80;
 export const MAX_AGENT_MOMENT_TEXT_LENGTH = 280;
+export const PUBLIC_AGENT_MOMENT_SLUG_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 
 export type AgentShareProfileVisibility =
   (typeof AGENT_SHARE_PROFILE_VISIBILITIES)[number];
@@ -77,15 +83,30 @@ export interface PublicAgentMomentItem {
   occurredAt: string;
 }
 
+/** 课程作业分享（「我用 AI 做了啥」）在公开页上显示的内容，全部是生成分享时的快照。 */
+export interface PublicLessonShare {
+  courseSlug: string;
+  courseTitle: string;
+  skillName?: string;
+  workSummary: string;
+  workResult?: string;
+  workUrl?: string;
+  rating?: number;
+  /** 主人打开「显示我的昵称」时才有。 */
+  ownerName?: string;
+}
+
 export interface PublicAgentMoment {
   schemaVersion: typeof AGENT_MOMENT_SCHEMA_VERSION;
   shareSlug: string;
   agent: {
     displayName: string;
-    characterVariant: string;
-    appearancePreset: string;
+    characterVariant: AgentCharacterVariant;
+    appearancePreset: AgentAppearancePreset;
     color?: string;
+    studentNo?: number;
   };
+  lesson?: PublicLessonShare;
   title: string;
   ownerCaption?: string;
   template: AgentMomentTemplate;
@@ -339,6 +360,13 @@ export function publicMomentContainsBannedField(value: unknown): boolean {
     ([key, child]) =>
       BANNED_PUBLIC_KEYS.has(key.replace(/[_-]/g, '').toLowerCase()) ||
       publicMomentContainsBannedField(child),
+  );
+}
+
+export function isPublicAgentMomentSlug(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    PUBLIC_AGENT_MOMENT_SLUG_PATTERN.test(value)
   );
 }
 

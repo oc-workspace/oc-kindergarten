@@ -43,6 +43,15 @@ export interface OwnerAgentMoment {
   createdAt: string;
   updatedAt: string;
   items: OwnerAgentMomentItem[];
+  /** activity = 从动态里挑的；lesson = 课程作业分享（没有动态条目，不能编辑，只能下架）。 */
+  source: 'activity' | 'lesson';
+  lesson?: {
+    courseSlug: string | null;
+    courseTitle: string;
+    workUrl?: string;
+    /** 生成时的分享文案，主人可以再复制一次。 */
+    shareText?: string;
+  };
 }
 
 export interface OwnerAgentMomentPage {

@@ -1,6 +1,7 @@
 {
   "title": "给 Word / PDF 加图、换图",
   "summary": "手里有一份只有图、或者图文并茂的 Word / PDF，想换几张图或加几张图？让宝宝学会直接帮你改。",
+  "shareSummary": "帮主人给文档加图、换图",
   "kind": "capability",
   "sortOrder": 10,
   "estimatedMinutes": 20,

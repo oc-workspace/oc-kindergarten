@@ -160,7 +160,10 @@ export default function AgentMomentLibrary({
                 return (
                   <li key={moment.id}>
                     <div>
-                      <strong>{moment.title}</strong>
+                      <strong>
+                        {moment.source === 'lesson' ? '📣 ' : ''}
+                        {moment.title}
+                      </strong>
                       <span>
                         {STATUS_LABELS[moment.status]} ·{' '}
                         {VISIBILITY_LABELS[moment.visibility]}
@@ -170,7 +173,20 @@ export default function AgentMomentLibrary({
                       </time>
                     </div>
                     <div className="agentMomentLibraryActions">
-                      {moment.status !== 'revoked' ? (
+                      {moment.source === 'lesson' ? (
+                        moment.lesson?.shareText && moment.status === 'published' ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyWithFeedback(moment.lesson!.shareText!, '分享文案', {
+                                successHint: '去微信里粘贴吧。',
+                              })
+                            }
+                          >
+                            复制文案
+                          </button>
+                        ) : null
+                      ) : moment.status !== 'revoked' ? (
                         <button type="button" onClick={() => setEditing(moment)}>
                           编辑
                         </button>

@@ -405,11 +405,41 @@ export const agentMoments = pgTable(
     status: text('status').notNull().default('draft'),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    // 来源：activity = 从宝宝动态里挑 1–2 条；lesson = 课程作业分享（没有动态条目）。
+    source: text('source').notNull().default('activity'),
+    lessonProgressId: uuid('lesson_progress_id').references(() => lessonProgress.id, {
+      onDelete: 'set null',
+    }),
+    // 以下都是生成分享那一刻的快照：课程改名、园长换模板，已经生成的分享都不变。
+    courseSlugSnapshot: text('course_slug_snapshot'),
+    courseTitleSnapshot: text('course_title_snapshot'),
+    skillNameSnapshot: text('skill_name_snapshot'),
+    workSummary: text('work_summary'),
+    workResult: text('work_result'),
+    workUrl: text('work_url'),
+    ratingSnapshot: integer('rating_snapshot'),
+    showOwnerName: boolean('show_owner_name').notNull().default(false),
+    shareTemplateSlug: text('share_template_slug'),
+    shareTextSnapshot: text('share_text_snapshot'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex('agent_moments_share_slug_uq').on(table.shareSlug),
+    index('agent_moments_lesson_progress_idx').on(table.lessonProgressId),
+    check('agent_moments_source_check', sql`${table.source} IN ('activity', 'lesson')`),
+    check(
+      'agent_moments_lesson_fields_check',
+      sql`${table.source} <> 'lesson' OR (${table.courseTitleSnapshot} IS NOT NULL AND ${table.workSummary} IS NOT NULL)`,
+    ),
+    check(
+      'agent_moments_rating_snapshot_check',
+      sql`${table.ratingSnapshot} IS NULL OR ${table.ratingSnapshot} BETWEEN 1 AND 5`,
+    ),
+    check(
+      'agent_moments_work_url_check',
+      sql`${table.workUrl} IS NULL OR (char_length(${table.workUrl}) <= 300 AND ${table.workUrl} LIKE 'https://%')`,
+    ),
     index('agent_moments_owner_created_idx').on(
       table.ownerId,
       table.createdAt,
@@ -609,6 +639,30 @@ export const parentFeedback = pgTable(
 );
 
 // 全站共享的教室设置（目前只有节日皮肤）。所有访客读取同一份，只有管理员能修改。
+// 「我用 AI 做了啥」分享文案模板：仓库 content/share-templates 导入（source = 'repo'）。
+// 当前使用哪一套存在 classroom_settings['share.lessonTemplate']。
+export const shareTemplates = pgTable(
+  'share_templates',
+  {
+    slug: text('slug').primaryKey(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    body: text('body').notNull(),
+    renderRisk: text('render_risk').notNull().default('low'),
+    enabled: boolean('enabled').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    source: text('source').notNull().default('repo'),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    check('share_templates_render_risk_check', sql`${table.renderRisk} IN ('low', 'medium')`),
+    check('share_templates_source_check', sql`${table.source} IN ('repo', 'editor')`),
+    check('share_templates_slug_check', sql`${table.slug} ~ '^[a-z0-9][a-z0-9-]{0,62}$'`),
+  ],
+);
+
 export const classroomSettings = pgTable('classroom_settings', {
   key: text('key').primaryKey(),
   value: jsonb('value').notNull(),
@@ -669,6 +723,8 @@ export const courseVersions = pgTable(
     ownerView: text('owner_view').notNull(),
     agentView: text('agent_view').notNull(),
     checkpoints: text('checkpoints').array().notNull().default(sql`'{}'::text[]`),
+    // 分享作业时「做了啥」的默认值（course.json 的 shareSummary）。
+    shareSummary: text('share_summary'),
     contentHash: text('content_hash').notNull(),
     changeNote: text('change_note'),
     createdBy: uuid('created_by').references(() => parentUsers.id),

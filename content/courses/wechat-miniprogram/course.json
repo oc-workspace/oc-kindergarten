@@ -1,6 +1,7 @@
 {
   "title": "做一个最简单的微信小程序",
   "summary": "不会写代码也能拥有自己的小程序：宝宝写代码，你点按钮，十几分钟就能在手机上看到。",
+  "shareSummary": "做出了第一个微信小程序页面",
   "kind": "capability",
   "sortOrder": 50,
   "estimatedMinutes": 30,
