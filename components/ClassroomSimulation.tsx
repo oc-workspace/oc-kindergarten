@@ -3926,6 +3926,7 @@ export default function ClassroomSimulation({
             ) : null}
             <ClassroomSkinPicker className="parentEntryLink" isAdmin={isAdmin} hideWhenReadOnly />
             <a className="parentEntryLink" href="/admin/feedback">家长反馈</a>
+            <a className="parentEntryLink" href="/admin/courses">课程管理</a>
             <a className="parentEntryLink" href="/">返回教室</a>
           </nav>
         </header>

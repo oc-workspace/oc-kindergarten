@@ -122,7 +122,8 @@ export const CHECKPOINT_CATALOG: Record<string, CheckpointDefinition> = {
   },
 };
 
-const DEFAULT_CHECKPOINTS: Record<CourseKind, string[]> = {
+/** 课程没有自定义亮灯点时用的默认亮灯（后台课程编辑器也会显示给作者看）。 */
+export const DEFAULT_CHECKPOINTS: Record<CourseKind, string[]> = {
   capability: ['read', 'can_write_files', 'skill_placed', 'skill_recognized', 'practice_done'],
   foundation: ['read', 'practice_done'],
 };
