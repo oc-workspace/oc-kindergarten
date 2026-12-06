@@ -1,21 +1,72 @@
 // 「我用 AI 做了啥」分享文案：模板渲染和输入清洗。纯函数，前后端共用，不依赖数据库。
-// 模板正文从 content/share-templates/*.txt 导入数据库；不要把模板正文写进 JS/TS 字符串，
-// 兔子 (\_/) 里的反斜杠会被吃掉。
+// 模板分两类：lesson（宝宝学会并合格后推荐这门课，带作业，链接是作业公开页）、
+// course（学习区直接推荐一门课，链接是课程页）。种子模板在 content/share-templates/*.txt，部署时导入；
+// 之后园长可以在后台改、加、删。不要把模板正文写进 JS/TS 字符串。
 
 import { momentSensitiveKinds, sanitizeMomentText } from './agent-moment-sanitizer';
 
-export const DEFAULT_SHARE_TEMPLATE_SLUG = 'bunny-inline';
-export const SHARE_TEMPLATE_SETTING_KEY = 'share.lessonTemplate';
+export const SHARE_TEMPLATE_KINDS = ['lesson', 'course'] as const;
+export type ShareTemplateKind = (typeof SHARE_TEMPLATE_KINDS)[number];
+export const SHARE_TEMPLATE_KIND_LABELS: Record<ShareTemplateKind, string> = {
+  lesson: '推荐这门课（宝宝合格后，带作业）',
+  course: '推荐课程（学习区，不用先学）',
+};
+export function isShareTemplateKind(value: unknown): value is ShareTemplateKind {
+  return typeof value === 'string' && (SHARE_TEMPLATE_KINDS as readonly string[]).includes(value);
+}
+
+/** 每类的默认模板（园长没选或选的被停用时用） */
+export const DEFAULT_SHARE_TEMPLATE_SLUGS: Record<ShareTemplateKind, string> = {
+  lesson: 'classic-x',
+  course: 'course-classic',
+};
+export const DEFAULT_SHARE_TEMPLATE_SLUG = DEFAULT_SHARE_TEMPLATE_SLUGS.lesson;
+/** classroom_settings 里记「当前使用哪一套」的键 */
+export const SHARE_TEMPLATE_SETTING_KEYS: Record<ShareTemplateKind, string> = {
+  lesson: 'share.lessonTemplate',
+  course: 'share.courseTemplate',
+};
+export const SHARE_TEMPLATE_SETTING_KEY = SHARE_TEMPLATE_SETTING_KEYS.lesson;
 export const SHARE_TEMPLATE_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+/** 后台新建模板的代号：小写字母、数字、连字符，2–40 个字符 */
+export const SHARE_TEMPLATE_NEW_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,39}$/;
+export const SHARE_TEMPLATE_BODY_MAX = 2000;
+export const SHARE_TEMPLATE_NAME_MAX = 40;
+export const SHARE_TEMPLATE_DESCRIPTION_MAX = 200;
+
+/** 每类模板能用的占位符和说明（后台编辑时显示） */
+export const SHARE_PLACEHOLDERS_BY_KIND: Record<ShareTemplateKind, ReadonlyArray<{ name: string; label: string }>> = {
+  lesson: [
+    { name: 'babyIntro', label: '宝宝介绍：小汤圆（AI 幼儿园的宝宝），主人选了显示昵称时是「阿树家的 AI 宝宝」' },
+    { name: 'babyName', label: '宝宝名字' },
+    { name: 'courseTitle', label: '课程名' },
+    { name: 'stars', label: '主人打的星，例如 ★★★★☆；没打分时为空' },
+    { name: 'workSummary', label: '做了啥（必填）' },
+    { name: 'workResult', label: '效果（选填）' },
+    { name: 'workUrl', label: '作品链接（选填）' },
+    { name: 'ownerQuote', label: '主人说（选填）' },
+    { name: 'skillName', label: '这门课装的 Skill 名字' },
+    { name: 'url', label: '这次作业的公开页链接（必须有）' },
+  ],
+  course: [
+    { name: 'courseTitle', label: '课程名' },
+    { name: 'courseSummary', label: '课程简介' },
+    { name: 'skillName', label: '学完会装上的 Skill 名字（没有时为空）' },
+    { name: 'skillSummary', label: '这个 Skill 有啥用（没有时为空）' },
+    { name: 'url', label: '课程页链接（必须有）' },
+  ],
+};
 
 export const SHARE_PLACEHOLDERS = [
   'babyIntro',
   'babyName',
   'courseTitle',
+  'courseSummary',
   'workSummary',
   'workResult',
   'ownerQuote',
   'skillName',
+  'skillSummary',
   'stars',
   'workUrl',
   'url',
@@ -85,14 +136,26 @@ export function renderShareTemplate(body: string, values: ShareTemplateValues): 
   return merged.join('\n');
 }
 
-/** 模板里用到的、不认识的占位符（后台校验和测试用）。 */
-export function unknownPlaceholders(body: string): string[] {
+/** 模板里用到的、不认识的占位符（后台校验和测试用）。给了 kind 时按这一类能用的算。 */
+export function unknownPlaceholders(body: string, kind?: ShareTemplateKind): string[] {
+  const allowed = kind ? SHARE_PLACEHOLDERS_BY_KIND[kind].map((item) => item.name) : null;
   const unknown = new Set<string>();
   body.replace(PLACEHOLDER_PATTERN, (match, _optional: string | undefined, name: string) => {
-    if (!isPlaceholder(name)) unknown.add(match);
+    if (allowed ? !allowed.includes(name) : !isPlaceholder(name)) unknown.add(match);
     return match;
   });
   return Array.from(unknown);
+}
+
+/** 后台保存模板前的检查；没问题返回 null。 */
+export function shareTemplateBodyError(body: string, kind: ShareTemplateKind): string | null {
+  if (!body.trim()) return '模板正文不能为空';
+  if (Array.from(body).length > SHARE_TEMPLATE_BODY_MAX) return `模板正文最多 ${SHARE_TEMPLATE_BODY_MAX} 字`;
+  if (!body.includes('{{url}}')) return '模板里必须有 {{url}}（分享链接），不然别人点不进来';
+  if (!body.includes('{{courseTitle}}')) return '模板里必须有 {{courseTitle}}（课程名）';
+  const unknown = unknownPlaceholders(body, kind);
+  if (unknown.length > 0) return `这类模板不认识这些占位符：${unknown.join('、')}`;
+  return null;
 }
 
 /** 4 分 → ★★★★☆；没打分 → 空。 */
@@ -312,6 +375,42 @@ export const SHARE_SAMPLE_VALUES: ShareTemplateValues = {
   workUrl: 'https://docs.example.com/weekly-report',
   url: 'https://kindergarten.rococo.dev/moments/k7Qx2m',
 };
+
+/** 课程推荐的示例数据（后台预览用） */
+export const COURSE_SHARE_SAMPLE_VALUES: ShareTemplateValues = {
+  courseTitle: '看懂 429 这类报错',
+  courseSummary: 'Agent 报错了，一串编号看不懂？让宝宝学会把报错翻译成大白话，告诉你下一步怎么办。',
+  skillName: '报错翻译官',
+  skillSummary: '把 429、401 这类看不懂的报错翻译成大白话：什么意思、为什么、下一步怎么办。',
+  url: 'https://kindergarten.rococo.dev/learn/read-error-codes',
+};
+
+export function shareSampleValues(kind: ShareTemplateKind): ShareTemplateValues {
+  return kind === 'course' ? COURSE_SHARE_SAMPLE_VALUES : SHARE_SAMPLE_VALUES;
+}
+
+export interface CourseShareContext {
+  title: string;
+  summary: string;
+  skillName?: string | null;
+  skillSummary?: string | null;
+}
+
+/** 课程推荐的模板变量 */
+export function courseShareValues(course: CourseShareContext, url: string): ShareTemplateValues {
+  return {
+    courseTitle: oneLine(course.title),
+    courseSummary: oneLine(course.summary),
+    skillName: oneLine(course.skillName),
+    skillSummary: oneLine(course.skillSummary),
+    url,
+  };
+}
+
+/** 课程页地址 */
+export function courseShareUrl(origin: string, courseSlug: string): string {
+  return `${origin.replace(/\/+$/, '')}/learn/${encodeURIComponent(courseSlug)}`;
+}
 
 /** 分享页地址：服务器从 PUBLIC_SITE_URL（没有就用 NEXTAUTH_URL）取站点地址。 */
 export function momentShareUrl(origin: string, shareSlug: string): string {

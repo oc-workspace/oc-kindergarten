@@ -54,6 +54,8 @@ export interface ParentFeedbackView {
 
 export interface AdminFeedbackView extends ParentFeedbackView {
   parentUserId: string;
+  /** 反馈里提到的宝宝的学号（宝宝已删除时为 null） */
+  agentStudentNo: number | null;
   parentDisplayName: string | null;
   parentEmail: string | null;
   context: FeedbackContext;
@@ -198,9 +200,10 @@ export async function listAdminFeedback(
 ): Promise<{ items: AdminFeedbackView[]; openCount: number }> {
   const { database } = getDatabaseClient();
   const rows = await database
-    .select({ feedback: parentFeedback, parent: parentUsers })
+    .select({ feedback: parentFeedback, parent: parentUsers, agentStudentNo: agentProfiles.studentNo })
     .from(parentFeedback)
     .leftJoin(parentUsers, eq(parentUsers.id, parentFeedback.parentUserId))
+    .leftJoin(agentProfiles, eq(agentProfiles.agentId, parentFeedback.agentId))
     .where(status ? eq(parentFeedback.status, status) : undefined)
     .orderBy(desc(parentFeedback.createdAt))
     .limit(200);
@@ -210,9 +213,10 @@ export async function listAdminFeedback(
     .where(eq(parentFeedback.status, 'open'));
   return {
     openCount: Number(open?.total ?? 0),
-    items: rows.map(({ feedback, parent }) => ({
+    items: rows.map(({ feedback, parent, agentStudentNo }) => ({
       id: feedback.id,
       parentUserId: feedback.parentUserId,
+      agentStudentNo: agentStudentNo ?? null,
       parentDisplayName: parent?.displayName ?? null,
       parentEmail: parent?.email ?? null,
       categoryLabel: feedback.categoryLabel,

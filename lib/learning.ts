@@ -25,12 +25,14 @@ import {
   type SessionKind,
   type SessionStatus,
   SESSION_TTL_HOURS,
+  SKILL_HOW_TO_USE_HEADING,
   agentSkillStatusForSession,
   applyCheckpointReport,
   checkpointKeysFor,
   checkpointLights,
   lessonStatusForSession,
   ownerLessonTransition,
+  ownerViewSection,
 } from './learning-contract';
 import { generateSessionToken, hashSessionToken } from './learning-session-token';
 
@@ -76,6 +78,8 @@ export interface CourseSummary {
 export interface CourseSkillRef {
   slug: string;
   name: string;
+  /** 一句话：这个 Skill 有啥用 */
+  summary: string;
   sourceUrl: string;
   author: string;
 }
@@ -117,6 +121,7 @@ async function skillsForCourses(courseIds: string[]) {
       courseId: courseSkills.courseId,
       slug: skills.slug,
       name: skills.name,
+      summary: skills.summary,
       sourceUrl: skills.sourceUrl,
       author: skills.author,
     })
@@ -127,7 +132,7 @@ async function skillsForCourses(courseIds: string[]) {
   const map = new Map<string, CourseSkillRef[]>();
   for (const row of rows) {
     const list = map.get(row.courseId) ?? [];
-    list.push({ slug: row.slug, name: row.name, sourceUrl: row.sourceUrl, author: row.author });
+    list.push({ slug: row.slug, name: row.name, summary: row.summary, sourceUrl: row.sourceUrl, author: row.author });
     map.set(row.courseId, list);
   }
   return map;
@@ -867,6 +872,11 @@ export interface OwnerLearningOverview {
     skills: {
       skillSlug: string;
       name: string;
+      /** 有啥用：Skill 的一句话介绍 */
+      summary: string;
+      /** 教这个 Skill 的课（已发布的第一门），以及课里「学完以后怎么用」那一段 */
+      course: { slug: string; title: string } | null;
+      howToUse: string | null;
       status: AgentSkillStatus;
       updatedAt: string;
       uninstallSession: SessionView | null;
@@ -900,6 +910,7 @@ export async function getOwnerLearningOverview(parentUserId: string): Promise<Ow
       skillId: agentSkills.skillId,
       skillSlug: skills.slug,
       name: skills.name,
+      summary: skills.summary,
       status: agentSkills.status,
       updatedAt: agentSkills.updatedAt,
     })
@@ -907,6 +918,25 @@ export async function getOwnerLearningOverview(parentUserId: string): Promise<Ow
     .innerJoin(skills, eq(skills.id, agentSkills.skillId))
     .where(inArray(agentSkills.agentId, agentIds))
     .orderBy(desc(agentSkills.updatedAt));
+  // 每个 Skill 是哪门课教的、课里写的「学完以后怎么用」
+  const skillIds = Array.from(new Set(skillRows.map((row) => row.skillId)));
+  const skillCourseRows =
+    skillIds.length === 0
+      ? []
+      : await db()
+          .select({
+            skillId: courseSkills.skillId,
+            slug: courses.slug,
+            title: courseVersions.title,
+            ownerView: courseVersions.ownerView,
+          })
+          .from(courseSkills)
+          .innerJoin(courses, eq(courses.id, courseSkills.courseId))
+          .innerJoin(courseVersions, eq(courseVersions.id, courses.currentVersionId))
+          .where(and(inArray(courseSkills.skillId, skillIds), eq(courses.status, 'published')))
+          .orderBy(asc(courses.sortOrder), asc(courses.slug));
+  const courseForSkill = new Map<string, (typeof skillCourseRows)[number]>();
+  for (const row of skillCourseRows) if (!courseForSkill.has(row.skillId)) courseForSkill.set(row.skillId, row);
   const uninstallRows = await db()
     .select(sessionColumns)
     .from(lessonSessions)
@@ -941,6 +971,11 @@ export async function getOwnerLearningOverview(parentUserId: string): Promise<Ow
           return {
             skillSlug: row.skillSlug,
             name: row.name,
+            summary: row.summary,
+            course: courseForSkill.has(row.skillId)
+              ? { slug: courseForSkill.get(row.skillId)!.slug, title: courseForSkill.get(row.skillId)!.title }
+              : null,
+            howToUse: ownerViewSection(courseForSkill.get(row.skillId)?.ownerView, SKILL_HOW_TO_USE_HEADING),
             status: row.status as AgentSkillStatus,
             updatedAt: row.updatedAt.toISOString(),
             uninstallSession: session && row.status !== 'uninstalled' ? toSessionView(session) : null,

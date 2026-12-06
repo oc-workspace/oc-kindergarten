@@ -354,6 +354,49 @@ export default function AgentEnrollmentPanel({
   );
   const [pollStopped, setPollStopped] = useState(false);
   const [pollRound, setPollRound] = useState(0);
+  // 入园状态推送（方案第二步）：连上时轮询退成 30 秒一次兜底；断开时回到上面的退避轮询
+  const [streamLive, setStreamLive] = useState(false);
+  const streamLiveRef = useRef(false);
+  const loadEnrollmentsRef = useRef(loadEnrollments);
+  loadEnrollmentsRef.current = loadEnrollments;
+
+  useEffect(() => {
+    if (!watchKey || typeof EventSource === 'undefined') return;
+    let source: EventSource | null = null;
+    let refreshTimer: number | null = null;
+    const setLive = (live: boolean) => {
+      streamLiveRef.current = live;
+      setStreamLive(live);
+    };
+    const open = () => {
+      if (source || document.visibilityState === 'hidden') return;
+      source = new EventSource('/api/enrollments/stream');
+      source.onopen = () => setLive(true);
+      source.onerror = () => setLive(false); // 浏览器会自己重连；断开期间靠轮询
+      source.addEventListener('enrollment.updated', () => {
+        // 同一时刻可能连着来几条（例如确认入园 + 第一个事件），合成一次重拉
+        if (refreshTimer !== null) return;
+        refreshTimer = window.setTimeout(() => {
+          refreshTimer = null;
+          void loadEnrollmentsRef.current(true);
+        }, 300);
+      });
+    };
+    const shut = () => {
+      source?.close();
+      source = null;
+      setLive(false);
+    };
+    // 切到别的标签页就断开，回来再连（回来时轮询那边会立刻刷新一次）
+    const onVisibility = () => (document.visibilityState === 'hidden' ? shut() : open());
+    document.addEventListener('visibilitychange', onVisibility);
+    open();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+      shut();
+    };
+  }, [watchKey]);
 
   useEffect(() => {
     if (!watchKey) {
@@ -366,7 +409,7 @@ export default function AgentEnrollmentPanel({
     let cancelled = false;
     const schedule = () => {
       if (cancelled) return;
-      const delay = enrollmentPollDelayMs(Date.now() - startedAt);
+      const delay = enrollmentPollDelayMs(Date.now() - startedAt, streamLiveRef.current);
       if (delay === null) {
         setPollStopped(true);
         return;
@@ -808,7 +851,7 @@ export default function AgentEnrollmentPanel({
         <p className="agentReadinessNext">{readiness.nextStep}</p>
         {steps.some((step) => !step.done) ? (
           <p className="agentReadinessRefresh">
-            {pollStopped ? <span>已经等了一阵子，自动刷新先停了。</span> : null}
+            {pollStopped && !streamLive ? <span>已经等了一阵子，自动刷新先停了。</span> : null}
             <button type="button" className="parentSecondaryAction" onClick={refreshEnrollmentStatus}>
               🔄 刷新状态
             </button>

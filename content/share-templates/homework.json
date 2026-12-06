@@ -1,7 +1,0 @@
-{
-  "name": "作业本版（宝宝递作业）",
-  "description": "宝宝举着作业本交作业，逐条列出课程、作业和效果。",
-  "renderRisk": "medium",
-  "sortOrder": 20,
-  "enabled": true
-}

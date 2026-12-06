@@ -171,18 +171,11 @@ async function readOptional(file) {
   }
 }
 
-export const SHARE_TEMPLATE_PLACEHOLDERS = [
-  'babyIntro',
-  'babyName',
-  'courseTitle',
-  'workSummary',
-  'workResult',
-  'ownerQuote',
-  'skillName',
-  'stars',
-  'workUrl',
-  'url',
-];
+// 和 lib/share-template.ts 的 SHARE_PLACEHOLDERS_BY_KIND 保持一致（verify-share-templates 会比对）
+export const SHARE_TEMPLATE_PLACEHOLDERS_BY_KIND = {
+  lesson: ['babyIntro', 'babyName', 'courseTitle', 'stars', 'workSummary', 'workResult', 'workUrl', 'ownerQuote', 'skillName', 'url'],
+  course: ['courseTitle', 'courseSummary', 'skillName', 'skillSummary', 'url'],
+};
 const SHARE_TEMPLATE_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 /**
@@ -209,8 +202,14 @@ export async function loadShareTemplates(rootDir) {
       errors.push(`${where}.json: 缺少或不是合法 JSON`);
       continue;
     }
+    const kind = meta?.kind ?? 'lesson';
+    if (!Object.hasOwn(SHARE_TEMPLATE_PLACEHOLDERS_BY_KIND, kind)) {
+      errors.push(`${where}: kind 只能是 lesson / course`);
+      continue;
+    }
     const template = {
       slug,
+      kind,
       body,
       name: requireText(errors, where, meta?.name, 'name', 40),
       description: typeof meta?.description === 'string' ? meta.description.trim() : '',
@@ -221,11 +220,9 @@ export async function loadShareTemplates(rootDir) {
     };
     if (!['low', 'medium'].includes(template.renderRisk)) errors.push(`${where}: renderRisk 只能是 low / medium`);
     if (!body.includes('{{url}}')) errors.push(`${where}: 正文必须包含 {{url}}`);
-    if (!body.includes('{{courseTitle}}') && !body.includes('{{workSummary}}')) {
-      errors.push(`${where}: 正文至少要有 {{courseTitle}} 或 {{workSummary}}`);
-    }
+    if (!body.includes('{{courseTitle}}')) errors.push(`${where}: 正文必须包含 {{courseTitle}}`);
     for (const match of body.matchAll(/\{\{\??([A-Za-z]+)\}\}/g)) {
-      if (!SHARE_TEMPLATE_PLACEHOLDERS.includes(match[1])) errors.push(`${where}: 不认识的占位符 ${match[0]}`);
+      if (!SHARE_TEMPLATE_PLACEHOLDERS_BY_KIND[kind].includes(match[1])) errors.push(`${where}: 这类模板不认识占位符 ${match[0]}`);
     }
     if (SECRET_RE.test(body)) errors.push(`${where}: 正文里疑似有密钥`);
     templates.push(template);

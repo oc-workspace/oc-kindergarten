@@ -1,0 +1,8 @@
+{
+  "kind": "course",
+  "name": "课程推荐（极简）",
+  "description": "学习区课程卡片和课程页上的「分享这门课」用，不需要先学过。链接打开是课程页。",
+  "renderRisk": "low",
+  "sortOrder": 10,
+  "enabled": true
+}

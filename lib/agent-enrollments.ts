@@ -23,6 +23,7 @@ import {
 } from './agent-registry-contract';
 import { checkBabyName, ownerBabyNameKeys } from './baby-names';
 import { getDatabaseClient } from './db/client';
+import { durableLiveEvents, type EnrollmentUpdate } from './durable-live-events';
 import {
   agentEnrollments,
   agentEventLog,
@@ -395,6 +396,16 @@ export async function listAgentEnrollments(
   });
 }
 
+/** 告诉这个主人开着的入园页：这条申请有变化，重拉一次（轮询性能优化方案第二步）。 */
+export function notifyEnrollmentUpdated(
+  parentUserId: string,
+  enrollmentId: string,
+  reason: EnrollmentUpdate['reason'],
+): void {
+  if (!parentUserId || !enrollmentId) return;
+  durableLiveEvents.publishEnrollmentUpdate({ parentUserId, enrollmentId, reason });
+}
+
 export async function deleteAgentEnrollment(
   parentUserId: string,
   enrollmentId: string,
@@ -410,7 +421,10 @@ export async function deleteAgentEnrollment(
       ),
     )
     .returning({ id: agentEnrollments.id });
-  if (rows[0]) return;
+  if (rows[0]) {
+    notifyEnrollmentUpdated(parentUserId, enrollmentId, 'deleted');
+    return;
+  }
 
   const existing = await enrollmentViewById(parentUserId, enrollmentId);
   throw new AgentEnrollmentError(
@@ -524,7 +538,8 @@ export async function pairRuntimeAgent(
   const pairingCodeHash = hashPairingCode(input.pairingCode);
   const issuedCredential = generateRuntimeCredential();
   const now = new Date();
-  return database.transaction(async (transaction) => {
+  let pairedParentUserId = '';
+  const paired = await database.transaction(async (transaction) => {
     const enrollmentRows = await transaction
       .select()
       .from(agentEnrollments)
@@ -544,6 +559,7 @@ export async function pairRuntimeAgent(
     ) {
       throw new AgentEnrollmentError('pairing_code_expired', '配对码已过期');
     }
+    pairedParentUserId = enrollment.parentUserId;
 
     const discovery = input.discovery;
     if (enrollment.provider && enrollment.provider !== discovery.provider) {
@@ -692,16 +708,18 @@ export async function pairRuntimeAgent(
 
     return {
       enrollmentId: enrollment.id,
-      status: 'pending_parent_confirmation',
+      status: 'pending_parent_confirmation' as const,
       provider: discovery.provider,
       runtimeInstanceId: discovery.runtimeInstanceId,
       nativeAgentId: discovery.nativeAgentId,
       credential: {
         token: issuedCredential.token,
-        tokenType: 'Bearer',
+        tokenType: 'Bearer' as const,
       },
     };
   });
+  notifyEnrollmentUpdated(pairedParentUserId, paired.enrollmentId, 'paired');
+  return paired;
 }
 
 export async function activateAgentEnrollment(
@@ -867,6 +885,7 @@ export async function activateAgentEnrollment(
     await appendRegistryUpsert(transaction, profile);
   });
 
+  notifyEnrollmentUpdated(parentUserId, enrollmentId, 'confirmed');
   const view = await enrollmentViewById(parentUserId, enrollmentId);
   if (!view) throw new Error('Agent 激活后无法读取 enrollment');
   return view;
@@ -1195,6 +1214,7 @@ export async function changeAgentEnrollmentLifecycle(
     }
   });
 
+  notifyEnrollmentUpdated(parentUserId, enrollmentId, 'lifecycle');
   const view = await enrollmentViewById(parentUserId, enrollmentId);
   if (!view) throw new Error('Agent 生命周期更新后无法读取 enrollment');
   return view;
@@ -1373,7 +1393,8 @@ export async function updateMcpEnrollmentDraft(
 ): Promise<boolean> {
   const { database } = getDatabaseClient();
   const now = new Date();
-  return database.transaction(async (transaction) => {
+  let draftOwnerId = '';
+  const updated = await database.transaction(async (transaction) => {
     const rows = await transaction
       .select()
       .from(agentEnrollments)
@@ -1388,6 +1409,7 @@ export async function updateMcpEnrollmentDraft(
       .for('update');
     const enrollment = rows[0];
     if (!enrollment) return false;
+    draftOwnerId = enrollment.parentUserId;
     const currentDraft = normalizedDraft(enrollment.draftProfile) ?? {};
     const mergedDraft: ProviderAgentDraft = {
       ...currentDraft,
@@ -1422,6 +1444,8 @@ export async function updateMcpEnrollmentDraft(
     }
     return true;
   });
+  if (updated) notifyEnrollmentUpdated(draftOwnerId, enrollmentId, 'draft_updated');
+  return updated;
 }
 
 export async function getMcpEnrollmentReadinessSnapshot(

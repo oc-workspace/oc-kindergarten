@@ -1,7 +1,0 @@
-{
-  "name": "兔子落款",
-  "description": "三行兔子放在最后当签名，举着一颗星。",
-  "renderRisk": "medium",
-  "sortOrder": 40,
-  "enabled": true
-}

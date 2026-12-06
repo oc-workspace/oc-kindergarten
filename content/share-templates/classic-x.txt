@@ -1,16 +1,12 @@
-{{babyIntro}}
-
-ヽ(°▽°)ノ 今天学会了一个新本领：
-「{{courseTitle}}」
-
-交的作业：
-{{workSummary}}
-{{?workResult}}
-作品：{{?workUrl}}
-
-主人说：「{{?ownerQuote}}」(￣▽￣)b
-
+{{babyIntro}}学会了一门课：「{{courseTitle}}」
 【合格】{{stars}}
 
+交的作业：{{workSummary}}
+效果：{{?workResult}}
+作品：{{?workUrl}}
+主人说：「{{?ownerQuote}}」
+
+这门课挺有用，推荐你家的 AI 宝宝也来学：
 {{url}}
-—— AI 幼儿园 · 我用 AI 做了啥
+
+૮꒰ ˶ᵔ ᵕ ᵔ˶ ꒱ა AI 幼儿园

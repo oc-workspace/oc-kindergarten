@@ -645,6 +645,8 @@ export const shareTemplates = pgTable(
   'share_templates',
   {
     slug: text('slug').primaryKey(),
+    // lesson：宝宝学会并合格后推荐这门课（带作业）；course：学习区直接推荐一门课
+    kind: text('kind').notNull().default('lesson'),
     name: text('name').notNull(),
     description: text('description').notNull().default(''),
     body: text('body').notNull(),
@@ -653,10 +655,13 @@ export const shareTemplates = pgTable(
     sortOrder: integer('sort_order').notNull().default(0),
     source: text('source').notNull().default('repo'),
     version: integer('version').notNull().default(1),
+    // 后台删除只做标记：旧分享记着模板代号，导入脚本也不会把删掉的模板加回来
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    check('share_templates_kind_check', sql`${table.kind} IN ('lesson', 'course')`),
     check('share_templates_render_risk_check', sql`${table.renderRisk} IN ('low', 'medium')`),
     check('share_templates_source_check', sql`${table.source} IN ('repo', 'editor')`),
     check('share_templates_slug_check', sql`${table.slug} ~ '^[a-z0-9][a-z0-9-]{0,62}$'`),

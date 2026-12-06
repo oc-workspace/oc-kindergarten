@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import FeedbackButton from '@/components/FeedbackButton';
 import LessonLights from '@/components/LessonLights';
 import LessonShareDialog from '@/components/LessonShareDialog';
+import MarkdownView from '@/components/MarkdownView';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import type { OwnerLearningOverview } from '@/lib/learning';
 import {
@@ -23,6 +24,8 @@ export default function AgentLearningSection() {
   const [prompts, setPrompts] = useState<Record<string, string>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [sharingProgressId, setSharingProgressId] = useState<string | null>(null);
+  // 只看某一只宝宝（null = 全部）
+  const [focusAgentId, setFocusAgentId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -101,7 +104,9 @@ export default function AgentLearningSection() {
     if (await copyTextToClipboard(text)) setCopiedKey(key);
   };
 
-  const agents = overview?.agents ?? [];
+  const allAgents = overview?.agents ?? [];
+  const focusedAgent = allAgents.find((agent) => agent.agentId === focusAgentId) ?? null;
+  const agents = focusedAgent ? [focusedAgent] : allAgents;
   const anyLearning = agents.some((agent) => agent.lessons.length > 0 || agent.skills.length > 0);
 
   return (
@@ -116,8 +121,39 @@ export default function AgentLearningSection() {
         </a>
       </div>
 
+      {allAgents.length > 1 ? (
+        <div className="feedbackFilter familyAgentPicker" role="tablist" aria-label="看哪只宝宝">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={focusedAgent === null}
+            className={focusedAgent === null ? 'isActive' : ''}
+            onClick={() => setFocusAgentId(null)}
+          >
+            全部宝宝
+          </button>
+          {allAgents.map((agent) => (
+            <button
+              key={agent.agentId}
+              type="button"
+              role="tab"
+              aria-selected={focusedAgent?.agentId === agent.agentId}
+              className={focusedAgent?.agentId === agent.agentId ? 'isActive' : ''}
+              onClick={() => setFocusAgentId(agent.agentId)}
+            >
+              {agent.displayName}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {error ? <p className="learnNotice" role="alert">{error}</p> : null}
       {!overview ? <p>正在读取……</p> : null}
+      {focusedAgent && focusedAgent.lessons.length === 0 && focusedAgent.skills.length === 0 ? (
+        <div className="familyEmptyState">
+          <p>{focusedAgent.displayName} 还没装上任何 Skill。挑一门课让它学一项能帮你干活的本领吧。</p>
+          <a href="/learn">去新手学习区</a>
+        </div>
+      ) : null}
       {overview && !anyLearning ? (
         <div className="familyEmptyState">
           <p>宝宝们还没上过课。挑一门课，让宝宝学会一项能帮你干活的本领吧。</p>
@@ -147,7 +183,7 @@ export default function AgentLearningSection() {
                           className="parentSecondaryAction lessonShareTrigger"
                           onClick={() => setSharingProgressId(lesson.progressId)}
                         >
-                          📣 分享这次作业
+                          📣 推荐这门课
                         </button>
                       ) : null}
                     </li>
@@ -157,7 +193,14 @@ export default function AgentLearningSection() {
             ) : null}
             {agent.skills.length > 0 ? (
               <div className="familyLearningBlock">
-                <h4>身上的 Skill</h4>
+                <h4>
+                  身上的 Skill
+                  <small>
+                    {' '}
+                    · 现在会用 {agent.skills.filter((skill) => skill.status === 'installed').length} 个
+                  </small>
+                </h4>
+                <p className="familySkillLead">装在宝宝身上的 Skill，就是它能帮你干的活。点「怎么用」看看该怎么跟它说。</p>
                 <ul>
                   {agent.skills.map((skill) => {
                     const key = `${agent.agentId}:${skill.skillSlug}`;
@@ -172,6 +215,18 @@ export default function AgentLearningSection() {
                             {AGENT_SKILL_STATUS_LABELS[skill.status]}
                           </span>
                         </div>
+                        {skill.summary ? <p className="familySkillSummary">有啥用：{skill.summary}</p> : null}
+                        {skill.status === 'installed' && skill.howToUse ? (
+                          <details className="familySkillHowTo">
+                            <summary>怎么用</summary>
+                            <MarkdownView source={skill.howToUse} className="familySkillHowToBody" />
+                          </details>
+                        ) : null}
+                        {skill.course ? (
+                          <p className="familySkillCourse">
+                            从课程 <a href={`/learn/${skill.course.slug}`}>「{skill.course.title}」</a> 学会的
+                          </p>
+                        ) : null}
                         {removable ? (
                           <div className="learnActionRow">
                             <button

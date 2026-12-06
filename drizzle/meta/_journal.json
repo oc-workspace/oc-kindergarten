@@ -169,6 +169,13 @@
       "when": 1796556527583,
       "tag": "0023_lesson_share",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796567896699,
+      "tag": "0024_share_template_kinds",
+      "breakpoints": true
     }
   ]
 }

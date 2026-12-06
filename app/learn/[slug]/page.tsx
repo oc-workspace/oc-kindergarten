@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 
 import AgentViewToggle from '@/components/AgentViewToggle';
 import CourseLearningPanel from '@/components/CourseLearningPanel';
+import CourseShareButton from '@/components/CourseShareButton';
 import LearningTopbar from '@/components/LearningTopbar';
 import MarkdownView from '@/components/MarkdownView';
 import { getPublishedCourse } from '@/lib/learning';
@@ -40,6 +41,18 @@ export default async function CoursePage({ params }: { params: { slug: string } 
             {course.estimatedMinutes ? `约 ${course.estimatedMinutes} 分钟` : null}
             {course.suitableAgents.length > 0 ? ` · 适合：${course.suitableAgents.join('、')}` : ''}
           </p>
+          <div className="learnCourseShareRow">
+            <CourseShareButton
+              courseSlug={course.slug}
+              course={{
+                title: course.title,
+                summary: course.summary,
+                skillName: course.skills[0]?.name ?? null,
+                skillSummary: course.skills[0]?.summary ?? null,
+              }}
+            />
+            <span>觉得有用？推荐给朋友，让他们的 AI 宝宝也来学。</span>
+          </div>
           {course.skills.length > 0 ? (
             <div className="learnCourseSkills">
               <span>配套 Skill：</span>

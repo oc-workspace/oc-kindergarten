@@ -1,0 +1,9 @@
+推荐一门 AI 幼儿园的课：「{{courseTitle}}」
+
+{{courseSummary}}
+学完会装上：{{?skillName}}
+
+让你家的 AI 宝宝也来学：
+{{url}}
+
+૮꒰ ˶ᵔ ᵕ ᵔ˶ ꒱ა AI 幼儿园

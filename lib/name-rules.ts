@@ -48,6 +48,26 @@ export function formatStudentNo(studentNo: number): string {
 }
 
 /** 名牌上的短写法（省掉前导零）：#12 */
+/** 搜索框里的学号：「#12」「0012」「12」都认成 12；不像学号返回 null。 */
+export function parseStudentNoQuery(keyword: string | null | undefined): number | null {
+  const match = keyword?.trim().match(/^#?0*(\d{1,9})$/);
+  return match ? Number(match[1]) : null;
+}
+
+/** 后台列表的本地搜索：按名字、学号、ID 等任意一段文字匹配。 */
+export function matchesAdminSearch(
+  keyword: string,
+  studentNo: number | null | undefined,
+  texts: ReadonlyArray<string | null | undefined>,
+): boolean {
+  const trimmed = keyword.trim();
+  if (!trimmed) return true;
+  const wanted = parseStudentNoQuery(trimmed);
+  if (wanted !== null && studentNo === wanted) return true;
+  const lowered = trimmed.toLowerCase();
+  return texts.some((text) => Boolean(text) && text!.toLowerCase().includes(lowered));
+}
+
 export function formatStudentNoShort(studentNo: number): string {
   return `#${Math.max(0, Math.trunc(studentNo))}`;
 }

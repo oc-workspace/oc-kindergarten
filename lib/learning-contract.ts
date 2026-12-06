@@ -443,3 +443,20 @@ export function buildAgentLessonDocument(input: AgentDocumentInput): string {
   lines.push('- 全部亮灯后，回到主人那里汇报你学会了什么，等主人用一件真实的事试试你。');
   return `${lines.join('\n')}\n`;
 }
+
+/** 课程「给主人看」里某一节的正文（例如「学完以后怎么用」），找不到返回 null。 */
+export function ownerViewSection(markdown: string | null | undefined, heading: string): string | null {
+  if (!markdown) return null;
+  const lines = markdown.split(/\r?\n/);
+  const start = lines.findIndex((line) => /^##\s+/.test(line) && line.replace(/^##\s+/, '').trim() === heading);
+  if (start < 0) return null;
+  const body: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{1,2}\s+/.test(line)) break;
+    body.push(line);
+  }
+  const text = body.join('\n').trim();
+  return text ? text : null;
+}
+
+export const SKILL_HOW_TO_USE_HEADING = '学完以后怎么用';

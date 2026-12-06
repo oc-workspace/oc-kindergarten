@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import CourseShareButton from '@/components/CourseShareButton';
 import LearningTopbar from '@/components/LearningTopbar';
 import { listPublishedCourses } from '@/lib/learning';
 import { COURSE_KIND_BADGES, WELCOME_COURSE_SLUG } from '@/lib/learning-labels';
@@ -68,7 +69,7 @@ export default async function LearnPage({ searchParams }: { searchParams: { q?: 
       ) : (
         <ul className="learnCourseGrid">
           {others.map((course) => (
-            <li key={course.slug}>
+            <li key={course.slug} className="learnCourseItem">
               <a className="learnCourseCard" href={`/learn/${course.slug}`}>
                 <span className={`learnKindBadge is-${course.kind}`}>{COURSE_KIND_BADGES[course.kind]}</span>
                 <strong>{course.title}</strong>
@@ -85,6 +86,17 @@ export default async function LearnPage({ searchParams }: { searchParams: { q?: 
                   </span>
                 ) : null}
               </a>
+              <CourseShareButton
+                courseSlug={course.slug}
+                className="learnCourseShare"
+                label="📣 分享"
+                course={{
+                  title: course.title,
+                  summary: course.summary,
+                  skillName: course.skills[0]?.name ?? null,
+                  skillSummary: course.skills[0]?.summary ?? null,
+                }}
+              />
             </li>
           ))}
         </ul>

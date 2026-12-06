@@ -48,8 +48,13 @@ export function enrollmentsToWatch(
     .sort();
 }
 
-/** 已经轮询了多久 → 下一次隔多久；返回 null 表示该停了 */
-export function enrollmentPollDelayMs(elapsedMs: number): number | null {
+/** 推送连着时的兜底轮询间隔（防止推送断了没人发现） */
+export const ENROLLMENT_STREAM_FALLBACK_MS = 30_000;
+
+/** 已经轮询了多久 → 下一次隔多久；返回 null 表示该停了。推送连着时只留 30 秒一次兜底。 */
+export function enrollmentPollDelayMs(elapsedMs: number, streamLive = false): number | null {
+  if (elapsedMs >= ENROLLMENT_POLL_MAX_MS) return null;
+  if (streamLive) return ENROLLMENT_STREAM_FALLBACK_MS;
   if (elapsedMs < 2 * 60_000) return 4_000;
   if (elapsedMs < 5 * 60_000) return 10_000;
   if (elapsedMs < ENROLLMENT_POLL_MAX_MS) return 30_000;

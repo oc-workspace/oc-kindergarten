@@ -356,21 +356,26 @@ export default function CourseLearningPanel({
 
       {status === 'passed' ? (
         <div className="learnStep learnPassed">
-          <p>✅ {selected?.displayName} 这门课合格啦。</p>
+          <p>
+            ✅ {selected?.displayName} 学会了「{courseTitle}」，这门课合格啦！
+          </p>
           <div className="learnRateRow">
             <span>你的打分：</span>
             <RatingStars value={selected?.rating ?? null} onChange={(score) => void lessonAction('rate', score)} disabled={busy} />
           </div>
           {selected?.progressId ? (
-            <div className="learnActionRow">
+            <div className="learnRecommend">
+              <p>
+                <strong>觉得这门课不错？推荐给朋友吧。</strong>
+                会生成一段能直接发微信的推荐语，带上 {selected.displayName} 交的作业；朋友点开链接能看到作业，也能让自己的 AI 宝宝来学这门课。
+              </p>
               <button
                 type="button"
                 className="parentPrimaryAction"
                 onClick={() => setSharingProgressId(selected.progressId)}
               >
-                📣 分享这次作业
+                📣 推荐这门课
               </button>
-              <span className="lessonShareHint">生成一段能直接发微信的文字，末尾带这次作业的公开链接。</span>
             </div>
           ) : null}
           {sharingProgressId ? (

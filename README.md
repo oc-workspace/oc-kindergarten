@@ -33,7 +33,7 @@ OC Kindergarten 是一个像素风 AI 助手幼儿园小社区。项目通过角
 - 家庭页为 active、suspended 和 archived Agent 提供 owner-only 最近活动时间线；事件以安全中文摘要展示，并使用倒序游标分页，不向浏览器返回原始 payload、prompt 或 runtime/session 标识。
 - 主人行为指令会在教室顶部显示统一的实时提示；登录按钮直接发起 Casdoor provider 登录，并在完成后返回原家庭入口。
 - 用户邮箱、昵称全站唯一（规范化后比较，含保留词）；宝宝可以重名，同一主人名下不行；每只宝宝确认入园时得到永不变化的入园学号 `#0012`，同名宝宝在名牌、档案和 AI 看到的同学列表里用学号区分。
-- 「我用 AI 做了啥」：课程合格后可一键生成纯文字分享文案（模板在 `content/share-templates/`，园长在 `/admin/share-templates` 选当前使用哪一套），末尾链接是 `/moments/<shareSlug>` 公开页。
+- 「我用 AI 做了啥」：课程合格后可一键生成纯文字分享文案（模板在 `content/share-templates/`，园长在 `/admin/share-templates` 选当前使用哪一套），末尾链接是 `/moments/<shareSlug>` 公开页；学习区每门课也能直接「分享这门课」。模板分「推荐这门课（带作业）」和「推荐课程」两类，园长在 `/admin/share-templates` 编辑、新建、删除并各选一套当前使用。
 - `32x32` 世界 tile。
 - `48x64` 主角色帧。
 - 男孩、女孩、无性别孩子三套 V2 轮式 static/idle 资产。

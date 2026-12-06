@@ -3,6 +3,7 @@ import { and, desc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm';
 
 import type { AgentEnrollmentStatus } from './agent-enrollment-contract';
 import { getDatabaseClient } from './db/client';
+import { durableLiveEvents } from './durable-live-events';
 import {
   agentEnrollments,
   providerAgentBindings,
@@ -140,6 +141,7 @@ export async function resolveMcpCredential(
       runtimeInstanceId: providerAgentBindings.runtimeInstanceId,
       nativeAgentId: providerAgentBindings.nativeAgentId,
       credentialRuntimeInstanceId: runtimeCredentials.runtimeInstanceId,
+      credentialLastUsedAt: runtimeCredentials.lastUsedAt,
     })
     .from(runtimeCredentials)
     .innerJoin(
@@ -167,6 +169,7 @@ export async function resolveMcpCredential(
     .select({
       id: agentEnrollments.id,
       status: agentEnrollments.status,
+      parentUserId: agentEnrollments.parentUserId,
     })
     .from(agentEnrollments)
     .where(
@@ -210,6 +213,14 @@ export async function resolveMcpCredential(
         ),
       ),
   ]);
+  // 密钥第一次被用：入园进度灯 ② 该亮了，告诉主人开着的入园页
+  if (row.credentialLastUsedAt === null) {
+    durableLiveEvents.publishEnrollmentUpdate({
+      parentUserId: enrollment.parentUserId,
+      enrollmentId: enrollment.id,
+      reason: 'credential_used',
+    });
+  }
 
   return {
     provider: 'mcp',

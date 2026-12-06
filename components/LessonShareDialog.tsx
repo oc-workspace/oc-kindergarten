@@ -135,7 +135,7 @@ export default function LessonShareDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="feedbackDialogHeader">
-          <h2 id="lesson-share-title">{result ? '分享做好啦' : '分享这次作业'}</h2>
+          <h2 id="lesson-share-title">{result ? '推荐语做好啦' : '推荐这门课'}</h2>
           <button type="button" className="feedbackClose" onClick={onClose} aria-label="关闭">
             ×
           </button>
@@ -147,7 +147,7 @@ export default function LessonShareDialog({
           <p className="feedbackBody">正在加载…</p>
         ) : result ? (
           <div className="feedbackBody">
-            <p>复制下面这段文字，发到微信聊天或朋友圈。链接点开就是这次作业的公开页。</p>
+            <p>复制下面这段话，发到微信聊天或朋友圈。朋友点开链接能看到这次作业，也能直接去学这门课。</p>
             <pre className="lessonSharePreview" aria-label="分享文案">{result.text}</pre>
             <div className="learnActionRow">
               <button
@@ -184,6 +184,7 @@ export default function LessonShareDialog({
             <p className="lessonShareLead">
               {details.babyName} 学会了「{details.courseTitle}」{details.rating ? ` · ${'★'.repeat(details.rating)}` : ''}
             </p>
+            <p className="lessonShareHint">写一句它帮你做了啥，朋友看到真实的效果，更愿意让自己的宝宝也来学。</p>
             <label className="feedbackField">
               <span>做了啥（必填）</span>
               <input

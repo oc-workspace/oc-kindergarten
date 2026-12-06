@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 
 import FeedbackScreenshots from '@/components/FeedbackScreenshots';
 import {
@@ -15,6 +15,7 @@ import type {
   FeedbackStatus,
 } from '@/lib/parent-feedback-contract';
 import { notifyError, notifySuccess } from '@/components/ActionToast';
+import { formatStudentNo, matchesAdminSearch } from '@/lib/name-rules';
 
 interface AdminFeedbackItem {
   id: string;
@@ -23,6 +24,7 @@ interface AdminFeedbackItem {
   categoryLabel: string;
   agentId: string | null;
   agentName: string | null;
+  agentStudentNo: number | null;
   message: string;
   context: FeedbackContext;
   screenshots: FeedbackScreenshot[];
@@ -62,6 +64,20 @@ export default function AdminFeedbackBoard() {
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [uploadEnabled, setUploadEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const shownItems = useMemo(
+    () =>
+      items?.filter((item) =>
+        matchesAdminSearch(search, item.agentStudentNo, [
+          item.agentName,
+          item.agentId,
+          item.parentDisplayName,
+          item.parentEmail,
+          item.message,
+        ]),
+      ) ?? null,
+    [items, search],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -110,12 +126,23 @@ export default function AdminFeedbackBoard() {
             </button>
           ))}
         </div>
+        <label className="adminListSearch">
+          <span>搜索</span>
+          <input
+            value={search}
+            placeholder="按宝宝名、学号（#12）、宝宝 ID、家长或反馈内容搜索"
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
         {error ? <p className="feedbackError">{error}</p> : null}
         {items === null && !error ? <p>正在加载…</p> : null}
         {items && items.length === 0 ? <p className="familyEmptyState">这里没有反馈。</p> : null}
-        {items && items.length > 0 ? (
+        {items && items.length > 0 && shownItems?.length === 0 ? (
+          <p className="familyEmptyState">没有符合「{search.trim()}」的反馈。</p>
+        ) : null}
+        {shownItems && shownItems.length > 0 ? (
           <ul className="adminFeedbackList">
-            {items.map((item) => (
+            {shownItems.map((item) => (
               <AdminFeedbackCard key={item.id} item={item} onSaved={() => void load()} />
             ))}
           </ul>
@@ -174,7 +201,12 @@ function AdminFeedbackCard({ item, onSaved }: { item: AdminFeedbackItem; onSaved
       <div className="myFeedbackMeta">
         <span className={`feedbackStatus status-${item.status}`}>{FEEDBACK_STATUS_LABELS[item.status]}</span>
         <strong>{item.categoryLabel}</strong>
-        {item.agentName ? <span>· {item.agentName}</span> : null}
+        {item.agentName ? (
+          <span>
+            · {item.agentName}
+            {item.agentStudentNo ? <span className="adminStudentNo"> {formatStudentNo(item.agentStudentNo)}</span> : null}
+          </span>
+        ) : null}
         <span>· {item.parentDisplayName ?? '未知家长'}{item.parentEmail ? `（${item.parentEmail}）` : ''}</span>
         <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time>
       </div>

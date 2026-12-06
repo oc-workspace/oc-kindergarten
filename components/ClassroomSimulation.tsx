@@ -134,7 +134,7 @@ import {
 import { agentIncomingMessageNotice } from '@/lib/agent-message-presentation';
 import AgentRingMenu, { type AgentRingMenuItem } from '@/components/AgentRingMenu';
 import type { AgentInteractionEvent } from '@/lib/agent-event-contract';
-import { nameKey, sameNameTagLabels } from '@/lib/name-rules';
+import { formatStudentNo, matchesAdminSearch, nameKey, sameNameTagLabels } from '@/lib/name-rules';
 import {
   INTERACTION_KINDS,
   INTERACTION_KIND_SPECS,
@@ -309,6 +309,7 @@ const TEST_AGENT_PURGE_CONFIRMATION = '确认删除';
 interface PurgeableAgentView {
   agentId: string;
   displayName: string;
+  studentNo?: number;
   source: string;
   providers: string[];
   parentDisplayName: string | null;
@@ -1360,6 +1361,7 @@ export default function ClassroomSimulation({
   const [adminAuthBusy, setAdminAuthBusy] = useState(false);
   const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
   const [purgeAgents, setPurgeAgents] = useState<PurgeableAgentView[]>([]);
+  const [purgeSearch, setPurgeSearch] = useState('');
   const [purgeSelected, setPurgeSelected] = useState<Set<string>>(() => new Set());
   const [purgeEnrollments, setPurgeEnrollments] = useState<PurgeableEnrollmentView[]>([]);
   const [purgeEnrollmentSelected, setPurgeEnrollmentSelected] = useState<Set<string>>(() => new Set());
@@ -3497,6 +3499,18 @@ export default function ClassroomSimulation({
     });
   }, []);
 
+  const shownPurgeAgents = useMemo(
+    () =>
+      purgeAgents.filter((agent) =>
+        matchesAdminSearch(purgeSearch, agent.studentNo, [
+          agent.displayName,
+          agent.agentId,
+          agent.parentDisplayName,
+          agent.parentEmail,
+        ]),
+      ),
+    [purgeAgents, purgeSearch],
+  );
   const purgeEligibleAgents = useMemo(
     () => purgeAgents.filter((agent) => agent.purgeEligible),
     [purgeAgents],
@@ -5119,8 +5133,16 @@ export default function ClassroomSimulation({
                   </button>
                   <span>已选 {purgeSelected.size} / 可删除 {purgeEligibleAgents.length}（共 {purgeAgents.length}）</span>
                 </div>
+                <label className="adminListSearch">
+                  <span>搜索</span>
+                  <input
+                    value={purgeSearch}
+                    placeholder="按宝宝名、学号（#12）、agentId 或家长搜索"
+                    onChange={(event) => setPurgeSearch(event.target.value)}
+                  />
+                </label>
                 <ul className="testAgentPurgeList" aria-label="入园 Agent 列表">
-                  {purgeAgents.map((agent) => (
+                  {shownPurgeAgents.map((agent) => (
                     <li key={agent.agentId}>
                       <label>
                         <input
@@ -5132,6 +5154,7 @@ export default function ClassroomSimulation({
                         <span>
                           <strong>
                             {agent.displayName}
+                            {agent.studentNo ? <span className="adminStudentNo"> {formatStudentNo(agent.studentNo)}</span> : null}
                             {!agent.purgeEligible ? <em className="testAgentPurgeBlocked">需先归档</em> : null}
                           </strong>
                           <small>
@@ -5222,6 +5245,7 @@ export default function ClassroomSimulation({
                         .map((agent) => (
                           <li key={agent.agentId}>
                             🧸 {agent.displayName}
+                            {agent.studentNo ? ` ${formatStudentNo(agent.studentNo)}` : ''}
                             <small> · 家长：{purgeOwnerLabel(agent.parentDisplayName, agent.parentEmail)} · {agent.agentId.slice(0, 14)}…</small>
                           </li>
                         ))}

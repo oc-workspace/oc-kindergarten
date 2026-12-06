@@ -1,6 +1,7 @@
 {
+  "kind": "lesson",
   "name": "极简版（仿 X 转发）",
-  "description": "纯文字分段，最像 X 帖子转发到微信的样子。",
+  "description": "纯文字分段，最像 X 帖子转发到微信的样子。宝宝学会并合格后，主人推荐这门课时用，附上宝宝交的作业。",
   "renderRisk": "low",
   "sortOrder": 10,
   "enabled": true

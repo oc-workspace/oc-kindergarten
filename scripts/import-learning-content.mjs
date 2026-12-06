@@ -25,8 +25,11 @@ if (errors.length > 0) {
 
 const sql = postgres(databaseUrl, { max: 1, prepare: false, onnotice: () => {} });
 const summary = { skills: 0, courses: 0, newVersions: 0, archived: 0, skipped: 0, shareTemplates: 0 };
-const SHARE_TEMPLATE_SETTING_KEY = 'share.lessonTemplate';
-const DEFAULT_SHARE_TEMPLATE_SLUG = 'bunny-inline';
+// 每类分享模板「当前使用」的设置键和默认模板（和 lib/share-template.ts 一致）
+const SHARE_TEMPLATE_DEFAULTS = [
+  { kind: 'lesson', key: 'share.lessonTemplate', slug: 'classic-x' },
+  { kind: 'course', key: 'share.courseTemplate', slug: 'course-classic' },
+];
 
 try {
   await sql.begin(async (tx) => {
@@ -143,23 +146,24 @@ try {
     `;
     summary.archived += archivedCourses.length;
 
-    // 分享模板：只更新 source = 'repo' 的；正文变了版本号加 1；启用 / 停用以后台为准，不覆盖。
+    // 分享模板：只更新 source = 'repo' 的（后台改过的是 editor，不覆盖；后台删掉的不加回来）；
+    // 正文变了版本号加 1；启用 / 停用以后台为准，不覆盖。
     for (const template of shareTemplates) {
-      const [existing] = await tx`select source, body, version from share_templates where slug = ${template.slug}`;
-      if (existing && existing.source !== 'repo') {
+      const [existing] = await tx`select source, body, version, deleted_at from share_templates where slug = ${template.slug}`;
+      if (existing && (existing.source !== 'repo' || existing.deleted_at !== null)) {
         summary.skipped += 1;
         continue;
       }
       if (!existing) {
         await tx`
-          insert into share_templates (slug, name, description, body, render_risk, enabled, sort_order, source, version)
-          values (${template.slug}, ${template.name}, ${template.description}, ${template.body}, ${template.renderRisk},
+          insert into share_templates (slug, kind, name, description, body, render_risk, enabled, sort_order, source, version)
+          values (${template.slug}, ${template.kind}, ${template.name}, ${template.description}, ${template.body}, ${template.renderRisk},
             ${template.enabled}, ${template.sortOrder}, 'repo', 1)
         `;
       } else {
         await tx`
           update share_templates set
-            name = ${template.name}, description = ${template.description}, body = ${template.body},
+            kind = ${template.kind}, name = ${template.name}, description = ${template.description}, body = ${template.body},
             render_risk = ${template.renderRisk}, sort_order = ${template.sortOrder},
             version = case when body is distinct from ${template.body} then version + 1 else version end,
             updated_at = case when body is distinct from ${template.body} or name is distinct from ${template.name}
@@ -170,11 +174,34 @@ try {
       }
       summary.shareTemplates += 1;
     }
-    await tx`
-      insert into classroom_settings (key, value)
-      values (${SHARE_TEMPLATE_SETTING_KEY}, ${sql.json({ slug: DEFAULT_SHARE_TEMPLATE_SLUG })})
-      on conflict (key) do nothing
+    // 仓库里去掉的模板（例如第一期的 6 套兔子模板）：还没在后台改过的标记为删除；旧分享记着代号，不受影响
+    const removedTemplates = await tx`
+      update share_templates set deleted_at = now(), enabled = false, updated_at = now()
+      where source = 'repo' and deleted_at is null and not (slug = any(${shareTemplates.map((template) => template.slug)}::text[]))
+      returning slug
     `;
+    summary.removedShareTemplates = removedTemplates.length;
+    // 每类「当前使用」：第一次补默认；指向的模板被删掉或停用了，改回默认（后台另选的、还能用的不动）
+    for (const preset of SHARE_TEMPLATE_DEFAULTS) {
+      await tx`
+        insert into classroom_settings (key, value)
+        values (${preset.key}, ${sql.json({ slug: preset.slug })})
+        on conflict (key) do nothing
+      `;
+      await tx`
+        update classroom_settings set value = ${sql.json({ slug: preset.slug })}, updated_at = now()
+        where key = ${preset.key}
+          and not exists (
+            select 1 from share_templates t
+            where t.slug = classroom_settings.value->>'slug' and t.kind = ${preset.kind}
+              and t.enabled and t.deleted_at is null
+          )
+          and exists (
+            select 1 from share_templates d
+            where d.slug = ${preset.slug} and d.enabled and d.deleted_at is null
+          )
+      `;
+    }
 
     // 反馈问题类型只补一次：之后管理员改名或停用都以后台为准。
     const [seeded] = await tx`select key from classroom_settings where key = ${FEEDBACK_SEED_KEY}`;
@@ -193,7 +220,7 @@ try {
   });
   process.stdout.write(
     `OC Kindergarten learning content imported: ${summary.skills} skills, ${summary.courses} courses, ` +
-      `${summary.newVersions} new course versions, ${summary.shareTemplates} share templates, ${summary.archived} archived, ` +
+      `${summary.newVersions} new course versions, ${summary.shareTemplates} share templates (${summary.removedShareTemplates ?? 0} removed), ${summary.archived} archived, ` +
       `${summary.skipped} skipped (edited outside repo)\n`,
   );
 } finally {

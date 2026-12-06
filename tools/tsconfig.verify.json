@@ -33,6 +33,7 @@
     "./verify-user-facing-error.ts",
     "./verify-message-visibility.ts",
     "./verify-learning.ts", "./verify-agent-brand.ts", "./verify-agent-recent-log.ts", "./verify-course-editor.ts", "./verify-agent-public-profile.ts", "./verify-member-levels.ts", "./verify-baby-interactions.ts", "./verify-names-and-student-no.ts",
-    "./verify-share-templates.ts"
+    "./verify-share-templates.ts",
+    "./verify-enrollment-push.ts"
   ]
 }

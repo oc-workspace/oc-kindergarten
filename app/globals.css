@@ -9750,7 +9750,7 @@ html[data-embedded='1'] .learnTopbarClassroom {
   box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
 }
 
-.adminShareTemplateInfo h2 {
+.adminShareTemplateInfo h3 {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -9782,8 +9782,167 @@ html[data-embedded='1'] .learnTopbarClassroom {
   color: #92400e;
 }
 
+.adminShareTemplateKind {
+  margin-top: 24px;
+}
+
+.adminShareTemplateKind h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.adminShareTemplateEditor {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 16px;
+  border: 1px dashed var(--blue);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-top: 12px;
+  background: var(--paper);
+}
+
+.adminShareTemplateList > li > .adminShareTemplateEditor {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.adminShareTemplateEditorFields {
+  display: grid;
+  gap: 10px;
+}
+
+.adminShareTemplateEditorFields input,
+.adminShareTemplateBody {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.adminShareTemplateBody {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.adminShareTemplateEditorPreview {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.adminShareTemplatePlaceholders ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+}
+
+.adminShareTemplateDelete {
+  color: var(--coral);
+}
+
 @media (max-width: 720px) {
-  .adminShareTemplateList > li {
+  .adminShareTemplateList > li,
+  .adminShareTemplateEditor {
     grid-template-columns: 1fr;
   }
+}
+
+/* 后台列表的本地搜索（反馈、测试 Agent） */
+.adminListSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.adminListSearch input {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+/* 家长页「宝宝学到的本领」：按宝宝看（沿用 .feedbackFilter 的样式）、Skill 有啥用 / 怎么用 */
+.familySkillLead {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.familySkillSummary {
+  margin: 4px 0 0;
+}
+.familySkillCourse {
+  margin: 2px 0 0;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.familySkillHowTo {
+  margin: 4px 0 0;
+}
+.familySkillHowTo > summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 600;
+}
+.familySkillHowToBody {
+  margin-top: 6px;
+  padding: 8px 12px;
+  background: var(--cream);
+  border-radius: 8px;
+}
+
+/* 学习区「分享这门课」：课程卡片右上角一个小按钮（卡片本身是链接，按钮放在链接外面） */
+.learnCourseItem {
+  position: relative;
+}
+.learnCourseShare {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.learnCourseShare:hover,
+.learnCourseShare:focus-visible {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.learnCourseShareRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* 课程页：合格以后推荐这门课 */
+.learnRecommend {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--cream);
+}
+.learnRecommend p {
+  margin: 0;
 }

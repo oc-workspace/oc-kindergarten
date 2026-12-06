@@ -7,8 +7,16 @@ import { buildPublicAgentMoment } from '../lib/agent-moments';
 import { publicMomentContainsBannedField } from '../lib/agent-moment-contract';
 import { pickActiveTemplate, type ShareTemplateRecord } from '../lib/share-templates';
 import {
-  DEFAULT_SHARE_TEMPLATE_SLUG,
+  DEFAULT_SHARE_TEMPLATE_SLUGS,
+  SHARE_PLACEHOLDERS_BY_KIND,
   SHARE_SAMPLE_VALUES,
+  SHARE_TEMPLATE_KINDS,
+  courseShareUrl,
+  courseShareValues,
+  isShareTemplateKind,
+  shareSampleValues,
+  shareTemplateBodyError,
+  type ShareTemplateKind,
   cleanShareText,
   defaultShareSummary,
   formatBabyIntro,
@@ -94,65 +102,95 @@ async function main() {
   assert.equal(parseLessonShareInput({ workSummary: 'x', showOwnerName: 'yes' }).ok, false);
   assert.equal(parseLessonShareInput({ workSummary: 'x' }).ok && (parseLessonShareInput({ workSummary: 'x' }) as any).value.showOwnerName, false, '默认不显示昵称');
 
-  // 5. 七套模板：字段全有、只有必填两种情况，和快照比对
+  // 5. 仓库自带的两套模板（lesson：classic-x；course：course-classic）：字段全有、只有必填，和快照比对
   // 编译成 CommonJS 后 import() 会变成 require()，读不了 .mjs，所以用原生 import。
   const nativeImport = new Function('specifier', 'return import(specifier)') as (specifier: string) => Promise<any>;
-  const { loadShareTemplates } = await nativeImport(pathToFileURL(join(process.cwd(), 'scripts/learning-content.mjs')).href);
+  const { loadShareTemplates, SHARE_TEMPLATE_PLACEHOLDERS_BY_KIND } = await nativeImport(
+    pathToFileURL(join(process.cwd(), 'scripts/learning-content.mjs')).href,
+  );
+  // 导入脚本和网站用的占位符清单一致
+  for (const kind of SHARE_TEMPLATE_KINDS) {
+    assert.deepEqual([...SHARE_TEMPLATE_PLACEHOLDERS_BY_KIND[kind]].sort(), SHARE_PLACEHOLDERS_BY_KIND[kind].map((item) => item.name).sort(), kind);
+  }
   const { templates, errors } = await loadShareTemplates('content');
   assert.deepEqual(errors, []);
-  assert.equal(templates.length, 7);
-  assert.ok(templates.some((template: { slug: string }) => template.slug === DEFAULT_SHARE_TEMPLATE_SLUG));
+  assert.deepEqual(
+    (templates as Array<{ slug: string; kind: string }>).map((template) => `${template.kind}:${template.slug}`).sort(),
+    ['course:course-classic', 'lesson:classic-x'],
+  );
+  assert.equal(DEFAULT_SHARE_TEMPLATE_SLUGS.lesson, 'classic-x');
+  assert.equal(DEFAULT_SHARE_TEMPLATE_SLUGS.course, 'course-classic');
   const snapshots = JSON.parse(read('tools/fixtures/share-template-snapshots.json')) as Record<string, { full: string; minimal: string }>;
   const minimal = lessonShareValues(
     { babyName: '小汤圆', ownerName: '阿树', courseTitle: '写文档去 AI 味', skillName: null, rating: null },
     { workSummary: '帮主人把一篇周报改得不像 AI 写的', workResult: null, workUrl: null, ownerQuote: null, showOwnerName: false },
     'https://kindergarten.rococo.dev/moments/k7Qx2m',
   );
-  for (const template of templates as Array<{ slug: string; body: string; renderRisk: string }>) {
-    assert.deepEqual(unknownPlaceholders(template.body), [], template.slug);
-    const full = renderShareTemplate(template.body, SHARE_SAMPLE_VALUES);
-    const small = renderShareTemplate(template.body, minimal);
+  const courseMinimal = courseShareValues(
+    { title: '看懂 429 这类报错', summary: '让宝宝学会把报错翻译成大白话。' },
+    courseShareUrl('https://kindergarten.rococo.dev/', 'read-error-codes'),
+  );
+  assert.equal(courseMinimal.url, 'https://kindergarten.rococo.dev/learn/read-error-codes');
+  const SIGNATURE = '૮꒰ ˶ᵔ ᵕ ᵔ˶ ꒱ა AI 幼儿园';
+  for (const template of templates as Array<{ slug: string; kind: ShareTemplateKind; body: string }>) {
+    assert.deepEqual(unknownPlaceholders(template.body, template.kind), [], template.slug);
+    assert.equal(shareTemplateBodyError(template.body, template.kind), null, template.slug);
+    const full = renderShareTemplate(template.body, shareSampleValues(template.kind));
+    const small = renderShareTemplate(template.body, template.kind === 'course' ? courseMinimal : minimal);
     assert.equal(full, snapshots[template.slug]?.full, `${template.slug} full`);
     assert.equal(small, snapshots[template.slug]?.minimal, `${template.slug} minimal`);
     assert.ok(!small.includes('{{'), template.slug);
-    assert.ok(full.endsWith('做了啥') || full.includes('https://kindergarten.rococo.dev/moments/k7Qx2m'), template.slug);
+    // 只有落款有颜文字（负责人 2026-12-06）
+    const lines = full.split('\n');
+    assert.equal(lines[lines.length - 1], SIGNATURE, template.slug);
+    assert.ok(!lines.slice(0, -1).some((line) => /[ヽノ꒰꒱ᵔ･＼／ω]/.test(line)), `${template.slug} 正文里不要颜文字`);
   }
-  // 方案 6.8 的渲染示例逐字一致
-  const inline = (templates as Array<{ slug: string; body: string }>).find((template) => template.slug === 'bunny-inline')!;
+  // 示例逐字一致
+  const classic = (templates as Array<{ slug: string; body: string }>).find((template) => template.slug === 'classic-x')!;
   assert.equal(
-    renderShareTemplate(inline.body, SHARE_SAMPLE_VALUES),
+    renderShareTemplate(classic.body, SHARE_SAMPLE_VALUES),
     [
-      '／(･x･)＼ 小汤圆（阿树家的 AI 宝宝）',
-      '',
-      'ヽ(°▽°)ノ 今天学会了「写文档去 AI 味」',
+      '小汤圆（阿树家的 AI 宝宝）学会了一门课：「写文档去 AI 味」',
+      '【合格】★★★★★',
       '',
       '交的作业：帮主人把一篇周报改得不像 AI 写的',
-      'AI 味 82 分 → 23 分',
+      '效果：AI 味 82 分 → 23 分',
       '作品：https://docs.example.com/weekly-report',
-      '',
       '主人说：「终于能直接发给老板了」',
       '',
-      '【合格】★★★★★',
+      '这门课挺有用，推荐你家的 AI 宝宝也来学：',
       'https://kindergarten.rococo.dev/moments/k7Qx2m',
-      '—— ／(^x^)＼ AI 幼儿园 · 我用 AI 做了啥',
+      '',
+      SIGNATURE,
     ].join('\n'),
   );
-  // 只填「做了啥」、没打分：三行整行删掉，【合格】后面为空
-  assert.ok(!renderShareTemplate(inline.body, minimal).includes('作品：'));
-  assert.ok(renderShareTemplate(inline.body, minimal).includes('【合格】\n'));
-  // 兔子的反斜杠没被吃掉
-  assert.ok(snapshots['bunny-signature']!.full.includes('(\\_/)'));
-  assert.ok(snapshots['bunny-sitting']!.full.includes('(\\ /)'));
+  // 只填「做了啥」、没打分：选填三行整行删掉
+  assert.ok(!renderShareTemplate(classic.body, minimal).includes('作品：'));
+  assert.ok(!renderShareTemplate(classic.body, minimal).includes('效果：'));
 
-  // 6. 当前使用：没设置或停用时回退 bunny-inline，再不行用第一套启用的
-  const record = (slug: string, enabled = true): ShareTemplateRecord => ({
-    slug, name: slug, description: '', body: '{{url}}', renderRisk: 'low', enabled, sortOrder: 0, source: 'repo', version: 1, updatedAt: '',
+  // 5b. 后台编辑模板的检查
+  assert.equal(shareTemplateBodyError('「{{courseTitle}}」\n{{url}}', 'course'), null);
+  assert.match(shareTemplateBodyError('「{{courseTitle}}」', 'course') ?? '', /\{\{url\}\}/);
+  assert.match(shareTemplateBodyError('{{url}}', 'lesson') ?? '', /courseTitle/);
+  assert.match(shareTemplateBodyError('「{{courseTitle}}」{{workSummary}}\n{{url}}', 'course') ?? '', /不认识/, 'course 模板不能用作业字段');
+  assert.match(shareTemplateBodyError('「{{courseTitle}}」{{nope}}\n{{url}}', 'lesson') ?? '', /不认识/);
+  assert.match(shareTemplateBodyError(' ', 'lesson') ?? '', /不能为空/);
+  assert.match(shareTemplateBodyError(`{{courseTitle}}{{url}}${'x'.repeat(2001)}`, 'lesson') ?? '', /最多/);
+  assert.ok(isShareTemplateKind('course') && !isShareTemplateKind('diary'));
+
+  // 6. 当前使用：按类挑；没设置或停用时回退这一类的默认模板，再不行用这一类第一套启用的
+  const record = (slug: string, enabled = true, kind: ShareTemplateKind = 'lesson'): ShareTemplateRecord => ({
+    slug, kind, name: slug, description: '', body: '{{url}}', renderRisk: 'low', enabled, sortOrder: 0, source: 'repo', version: 1, updatedAt: '',
   });
-  assert.equal(pickActiveTemplate([record('a'), record('bunny-inline')], null)?.slug, 'bunny-inline');
-  assert.equal(pickActiveTemplate([record('a'), record('bunny-inline')], 'a')?.slug, 'a');
-  assert.equal(pickActiveTemplate([record('a', false), record('bunny-inline')], 'a')?.slug, 'bunny-inline');
-  assert.equal(pickActiveTemplate([record('a'), record('bunny-inline', false)], 'zzz')?.slug, 'a');
+  assert.equal(pickActiveTemplate([record('a'), record('classic-x')], null)?.slug, 'classic-x');
+  assert.equal(pickActiveTemplate([record('a'), record('classic-x')], 'a')?.slug, 'a');
+  assert.equal(pickActiveTemplate([record('a', false), record('classic-x')], 'a')?.slug, 'classic-x');
+  assert.equal(pickActiveTemplate([record('a'), record('classic-x', false)], 'zzz')?.slug, 'a');
   assert.equal(pickActiveTemplate([record('a', false)], null), null);
+  // 另一类的模板不会被选中
+  assert.equal(pickActiveTemplate([record('course-classic', true, 'course'), record('classic-x')], 'course-classic', 'lesson')?.slug, 'classic-x');
+  assert.equal(pickActiveTemplate([record('course-classic', true, 'course'), record('classic-x')], null, 'course')?.slug, 'course-classic');
+  assert.equal(pickActiveTemplate([record('classic-x')], null, 'course'), null);
 
   // 7. 公开页的课程作业卡片：没有动态条目也能显示；不泄露内部字段；不是 https 的链接不放出
   const base = {
@@ -199,6 +237,14 @@ async function main() {
   assert.match(read('scripts/import-learning-content.mjs'), /on conflict \(key\) do nothing/);
   assert.match(read('components/AdminNav.tsx'), /\/admin\/share-templates/);
   assert.match(read('components/LessonShareDialog.tsx'), /SHARE_WORK_URL_HINT/);
+  assert.match(read('components/CourseLearningPanel.tsx'), /📣 推荐这门课/);
+  assert.match(read('app/learn/page.tsx'), /<CourseShareButton/);
+  assert.match(read('app/learn/[slug]/page.tsx'), /<CourseShareButton/);
+  assert.match(read('app/api/share-templates/active/route.ts'), /kind === 'lesson' && !\(await authenticatedParentUserId\(\)\)/);
+  assert.match(read('scripts/import-learning-content.mjs'), /source = 'repo' and deleted_at is null and not \(slug = any/);
+  const kindMigration = read('drizzle/0024_share_template_kinds.sql');
+  assert.match(kindMigration, /ADD COLUMN IF NOT EXISTS "kind"/);
+  assert.match(kindMigration, /ADD COLUMN IF NOT EXISTS "deleted_at"/);
   const migration = read('drizzle/0023_lesson_share.sql');
   assert.match(migration, /CREATE TABLE IF NOT EXISTS "share_templates"/);
   assert.match(migration, /agent_moments_lesson_fields_check/);

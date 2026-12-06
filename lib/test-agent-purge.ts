@@ -28,6 +28,7 @@ const OUTBOX_AGENT_REGISTRY = 'agent.registry';
 export interface PurgeableAgentSummary {
   agentId: string;
   displayName: string;
+  studentNo: number;
   source: string;
   providers: string[];
   parentUserId: string | null;
@@ -85,6 +86,7 @@ export async function listPurgeableAgents(): Promise<PurgeableAgentSummary[]> {
     .select({
       agentId: agentProfiles.agentId,
       displayName: agentProfiles.displayName,
+      studentNo: agentProfiles.studentNo,
       source: agentProfiles.source,
       ownerId: agentProfiles.ownerId,
       archivedAt: agentProfiles.archivedAt,
@@ -137,6 +139,7 @@ export async function listPurgeableAgents(): Promise<PurgeableAgentSummary[]> {
     return {
       agentId: profile.agentId,
       displayName: profile.displayName,
+      studentNo: profile.studentNo,
       source: profile.source,
       providers: Array.from(providers).sort(),
       parentUserId: profile.ownerId,
