@@ -531,6 +531,7 @@ export function buildOnboardingPrompt(options: {
       : `【目标 1 · 连通与安装】在要入园的 profile 里使用固定版本 ${HERMES_PLUGIN_VERSION} 的官方插件（已是该版本就跳过安装；旧版按指南升级，不要降级），确保 status / doctor 检查无阻塞错误。`,
     '【目标 2 · 完成配对】使用上方一次性配对码完成配对，使网页端进入「等待主人确认」。',
     '【目标 3 · 先汇报再重启】先向我汇报配对成功并提醒我去网页选造型点“确认入园”；若当前会话运行在 Gateway 内不要自杀式同步重启，若受容器权限限制无法重启请直接给我唯一一条精准重启命令。',
+    `【Docker 重启命令】你在 Docker 容器里时，先运行 grep -o '/docker/containers/[0-9a-f]\\{64\\}' /proc/self/mountinfo | head -1 查到本容器的完整 ID，再把 docker restart <完整ID> 发给我（在服务器任何目录都能执行）；不要只给 docker compose restart …，它必须在 compose 目录里执行，我照着做会报错。`,
     '【目标 4 · 闭环验收】等我确认入园后，配合我发一条消息验证教室状态进入活动并回到 idle。',
     '【目标 5 · 安全红线】严禁在回复或日志中输出任何 token、ockg_rt_... 凭证、配置文件全文或敏感信息。',
   ].join('\n');

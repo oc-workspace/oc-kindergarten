@@ -71,7 +71,12 @@ openclaw plugins doctor
 2. **关于应用配置与重启 Gateway**：
    - 宿主机环境需执行 `openclaw kindergarten apply`（或 `openclaw gateway restart`）使新 hook 与凭据生效；
    - 如果当前会话正跑在同一个 Gateway 进程中，直接同步重启可能会中断你的最后一条回复，因此请**先向主人发完确认消息**，再请主人执行 `openclaw kindergarten apply`（或由主人确认后再重启）；
-   - 如果运行在 Docker 容器中且无宿主机 Docker 权限，请直接把宿主机重启命令（如 `docker compose restart openclaw-gateway`）报给主人执行一次。
+   - 如果你在 Docker 容器里且没有宿主机 Docker 权限，请给主人一条**在服务器任何目录都能执行**的重启命令。先在容器里查到本容器的完整 ID：
+     ```bash
+     grep -o '/docker/containers/[0-9a-f]\{64\}' /proc/self/mountinfo | head -1
+     ```
+     输出形如 `/docker/containers/<64 位 ID>`，把 `docker restart <64 位 ID>` 发给主人执行一次。
+   - **不要**只给 `docker compose restart openclaw-gateway`：它必须在 compose 目录里执行，主人照着做会报错。查不到 ID 时，就把 compose 目录也写进命令（`cd <compose 目录> && docker compose restart openclaw-gateway`），不知道目录就问主人。
 
 ## 以后要转学/毕业？
 

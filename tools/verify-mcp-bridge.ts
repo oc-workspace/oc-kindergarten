@@ -161,6 +161,14 @@ async function main() {
   assert.equal(hermesNoPin.includes(OPENCLAW_PLUGIN_VERSION), false, 'OpenClaw tag is not shown to Hermes');
   assert.equal(hermesNoPin.includes(HERMES_PLUGIN_VERSION), true, 'Hermes prompt pins its own tag');
   assert.equal(hermesNoPin.includes('不要降级'), true);
+  // Docker 里给主人的重启命令要在任何目录都能执行
+  for (const provider of ['openclaw', 'hermes'] as const) {
+    const prompt = buildOnboardingPrompt({ provider, endpoint: 'https://kindergarten.example' });
+    assert.equal(prompt.includes('/proc/self/mountinfo'), true, `${provider} prompt finds its container ID`);
+    assert.equal(prompt.includes('docker restart <完整ID>'), true);
+    const guide = readFileSync(`public/join/${provider}.md`, 'utf8');
+    assert.equal(guide.includes('/proc/self/mountinfo'), true, `${provider} guide finds its container ID`);
+  }
   {
     const joinGuide = readFileSync('public/join/hermes.md', 'utf8');
     assert.equal(joinGuide.includes(`--branch ${HERMES_PLUGIN_VERSION}`), true, 'join guide installs the pinned tag');
