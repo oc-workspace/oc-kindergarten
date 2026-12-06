@@ -704,7 +704,7 @@ export default function Classroom3DCanvas({
   const mountRef = useRef<HTMLDivElement>(null);
   const [modelsLoaded, setModelsLoaded] = useState(false);
   // 界面设置的 3D 宝宝风格；渲染循环每帧读这个 ref，变了就换模型
-  const characterStyleRef = useRef<CharacterStyle3D>('voxel');
+  const characterStyleRef = useRef<CharacterStyle3D>('smooth');
   useEffect(() => {
     characterStyleRef.current = loadUiSettings().characterStyle3D;
     const onChange = (event: Event) => {

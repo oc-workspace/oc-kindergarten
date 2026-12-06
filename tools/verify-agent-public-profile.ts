@@ -114,11 +114,11 @@ assert.ok(serverLib.includes('isNull(agentProfiles.archivedAt)'));
 assert.deepEqual(sanitizeUiSettings(null), DEFAULT_UI_SETTINGS);
 assert.deepEqual(
   sanitizeUiSettings({ panelBackgroundAlpha: 0, panelTextAlpha: 0.1, nameTag2DScale: 0.1, nameTag3DScale: 9 }),
-  { panelBackgroundAlpha: 0.2, panelTextAlpha: 0.5, nameTag2DScale: 0.8, nameTag3DScale: 2, characterStyle3D: 'voxel' },
+  { panelBackgroundAlpha: 0.2, panelTextAlpha: 0.5, nameTag2DScale: 0.8, nameTag3DScale: 2, characterStyle3D: 'smooth' },
 );
 assert.deepEqual(
   sanitizeUiSettings({ panelBackgroundAlpha: 0.634, panelTextAlpha: 3, nameTag3DScale: 1.456 }),
-  { panelBackgroundAlpha: 0.63, panelTextAlpha: 1, nameTag2DScale: 1, nameTag3DScale: 1.46, characterStyle3D: 'voxel' },
+  { panelBackgroundAlpha: 0.63, panelTextAlpha: 1, nameTag2DScale: 1, nameTag3DScale: 1.46, characterStyle3D: 'smooth' },
 );
 assert.deepEqual(sanitizeUiSettings({ panelBackgroundAlpha: 'x' }), DEFAULT_UI_SETTINGS);
 // 走路节奏接近现实：宝宝平时约 1.1 米/秒时，每秒跳 1.5–2.5 下，手臂每秒摆 0.8–1.5 个来回
@@ -129,10 +129,10 @@ assert.deepEqual(sanitizeUiSettings({ panelBackgroundAlpha: 'x' }), DEFAULT_UI_S
   assert.ok(hopsPerSecond >= 1.5 && hopsPerSecond <= 2.5, `hops/s ${hopsPerSecond}`);
   assert.ok(armCyclesPerSecond >= 0.8 && armCyclesPerSecond <= 1.5, `arm cycles/s ${armCyclesPerSecond}`);
 }
-// 3D 宝宝风格：默认像素块，只认 smooth / voxel
-assert.equal(DEFAULT_UI_SETTINGS.characterStyle3D, 'voxel');
-assert.equal(sanitizeUiSettings({ characterStyle3D: 'smooth' }).characterStyle3D, 'smooth');
-assert.equal(sanitizeUiSettings({ characterStyle3D: 'fancy' }).characterStyle3D, 'voxel');
+// 3D 宝宝风格：默认细腻平滑，选过像素块的保留，其他值回到默认
+assert.equal(DEFAULT_UI_SETTINGS.characterStyle3D, 'smooth');
+assert.equal(sanitizeUiSettings({ characterStyle3D: 'voxel' }).characterStyle3D, 'voxel');
+assert.equal(sanitizeUiSettings({ characterStyle3D: 'fancy' }).characterStyle3D, 'smooth');
 {
   assert.deepEqual(Object.keys(SMOOTH_CHARACTER_GLB_URLS).sort(), ['boy', 'genderless', 'girl']);
   for (const url of Object.values(SMOOTH_CHARACTER_GLB_URLS)) {

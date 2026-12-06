@@ -4,7 +4,7 @@
 export const UI_SETTINGS_STORAGE_KEY = 'oc-kindergarten:ui-settings-v1';
 export const UI_SETTINGS_EVENT = 'oc-kindergarten:ui-settings-change';
 
-/** 3D 教室里男孩、女孩、无性别宝宝的样子：像素块（体素）或细腻平滑（胖嘟嘟的圆润版） */
+/** 3D 教室里男孩、女孩、无性别宝宝的样子：细腻平滑（胖嘟嘟的圆润版，默认）或像素块（体素） */
 export type CharacterStyle3D = 'voxel' | 'smooth';
 export const CHARACTER_STYLE_3D_OPTIONS: { value: CharacterStyle3D; label: string; hint: string }[] = [
   { value: 'voxel', label: '像素块', hint: '方块拼成的像素风' },
@@ -29,7 +29,7 @@ export const DEFAULT_UI_SETTINGS: ClassroomUiSettings = {
   panelTextAlpha: 1,
   nameTag2DScale: 1,
   nameTag3DScale: 1,
-  characterStyle3D: 'voxel',
+  characterStyle3D: 'smooth',
 };
 
 /** 太透明会看不清：背景最低 20%，文字最低 50%；名牌 80%–200% */
@@ -55,7 +55,7 @@ export function sanitizeUiSettings(input: unknown): ClassroomUiSettings {
     panelTextAlpha: clampAlpha(record.panelTextAlpha, 'panelTextAlpha'),
     nameTag2DScale: clampAlpha(record.nameTag2DScale, 'nameTag2DScale'),
     nameTag3DScale: clampAlpha(record.nameTag3DScale, 'nameTag3DScale'),
-    characterStyle3D: record.characterStyle3D === 'smooth' ? 'smooth' : 'voxel',
+    characterStyle3D: record.characterStyle3D === 'voxel' ? 'voxel' : 'smooth',
   };
 }
 
