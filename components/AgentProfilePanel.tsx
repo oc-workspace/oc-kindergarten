@@ -97,6 +97,7 @@ export default function AgentProfilePanel({
                 <dt>👤 主人</dt>
                 <dd>
                   {profile.owner.visible ? profile.owner.name : <span className="agentProfileMystery">🎭 {OWNER_MYSTERY_NAME}</span>}
+                  {profile.ownerBadge ? <small className="agentProfileBadge">{profile.ownerBadge}</small> : null}
                   {profile.isMine ? <small className="agentProfileMine">这是你的宝宝</small> : null}
                 </dd>
               </div>

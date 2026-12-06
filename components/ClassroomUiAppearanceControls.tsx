@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import {
   DEFAULT_UI_SETTINGS,
   UI_ALPHA_LIMITS,
+  UI_SETTING_LIMITS,
   UI_SETTINGS_EVENT,
   UI_SETTINGS_STORAGE_KEY,
   loadUiSettings,
@@ -37,7 +38,7 @@ export default function ClassroomUiAppearanceControls() {
   return (
     <section className="uiAppearanceControls" aria-labelledby="ui-appearance-title">
       <h3 id="ui-appearance-title">🪟 弹窗外观</h3>
-      <p className="uiAppearanceHint">「最近动态」「宝宝档案」等教室弹窗都会用这里的设置，只保存在你这台设备的浏览器里。</p>
+      <p className="uiAppearanceHint">「最近动态」「宝宝档案」等教室弹窗和下面的名牌大小，只保存在你这台设备的浏览器里，改了马上生效。</p>
       <label className="sunlightSliderField">
         <span>
           背景不透明度 <strong>{percent(settings.panelBackgroundAlpha)}</strong>
@@ -64,6 +65,33 @@ export default function ClassroomUiAppearanceControls() {
           onChange={(event) => update({ panelTextAlpha: Number(event.target.value) })}
         />
       </label>
+      <h3 className="uiAppearanceSubTitle">🏷 宝宝名牌大小</h3>
+      <label className="sunlightSliderField">
+        <span>
+          2D 教室名牌 <strong>{percent(settings.nameTag2DScale)}</strong>
+        </span>
+        <input
+          type="range"
+          min={UI_SETTING_LIMITS.nameTag2DScale.min}
+          max={UI_SETTING_LIMITS.nameTag2DScale.max}
+          step={0.05}
+          value={settings.nameTag2DScale}
+          onChange={(event) => update({ nameTag2DScale: Number(event.target.value) })}
+        />
+      </label>
+      <label className="sunlightSliderField">
+        <span>
+          3D 教室名牌 <strong>{percent(settings.nameTag3DScale)}</strong>
+        </span>
+        <input
+          type="range"
+          min={UI_SETTING_LIMITS.nameTag3DScale.min}
+          max={UI_SETTING_LIMITS.nameTag3DScale.max}
+          step={0.05}
+          value={settings.nameTag3DScale}
+          onChange={(event) => update({ nameTag3DScale: Number(event.target.value) })}
+        />
+      </label>
       <div className="uiAppearancePreview" aria-hidden="true">
         <div className="uiAppearancePreviewPanel">
           <span className="uiAppearancePreviewTitle">💬 预览</span>
@@ -71,7 +99,7 @@ export default function ClassroomUiAppearanceControls() {
         </div>
       </div>
       <button type="button" className="parentTextLink" onClick={() => update(DEFAULT_UI_SETTINGS)}>
-        恢复默认（完全不透明）
+        全部恢复默认
       </button>
     </section>
   );

@@ -37,6 +37,8 @@ import AgentActivityTimeline from './AgentActivityTimeline';
 import AgentMomentLibrary from './AgentMomentLibrary';
 import AgentShareSettings from './AgentShareSettings';
 import AgentOwnerVisibilityToggle from './AgentOwnerVisibilityToggle';
+import AgentClientAppSelect from './AgentClientAppSelect';
+import { characterLock, useMembership } from './useMembership';
 import CasdoorSignInButton from './CasdoorSignInButton';
 import MyFeedbackList from './MyFeedbackList';
 import ClassroomSunlightControls from './ClassroomSunlightControls';
@@ -109,6 +111,7 @@ interface Enrollment {
   nativeAgentId?: string;
   pairingExpired?: boolean;
   ownerVisible?: boolean;
+  clientApp?: string;
   updatedAt: string;
   agent?: EnrollmentAgent;
 }
@@ -171,6 +174,7 @@ function parentProfileDraftFor(parent: ParentProfile): ParentProfileDraft {
 }
 
 export default function FamilyDashboard() {
+  const membership = useMembership();
   const [state, setState] = useState<DashboardState>({ kind: 'loading' });
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -602,6 +606,11 @@ export default function FamilyDashboard() {
         <div>
           <p className="eyebrow">Family</p>
           <h1>{state.parent.displayName}的宝宝团</h1>
+          {membership ? (
+            <p className={`memberBadge is-${membership.member.group}`} title="你的身份">
+              {membership.member.badge}
+            </p>
+          ) : null}
           <p className="familyCounts">
             {groups.managed.filter((item) => item.status === 'active').length} 名在园
             <span aria-hidden="true">/</span>
@@ -887,6 +896,9 @@ export default function FamilyDashboard() {
                     refreshToken={activityRefreshes[enrollment.id] ?? 0}
                     onMomentChanged={() => refreshAgentMoments(enrollment.id)}
                   />
+                  {enrollment.provider === 'mcp' ? (
+                    <AgentClientAppSelect enrollmentId={enrollment.id} initialClientApp={enrollment.clientApp} />
+                  ) : null}
                   <AgentOwnerVisibilityToggle
                     enrollmentId={enrollment.id}
                     initialOwnerVisible={enrollment.ownerVisible === true}
@@ -964,12 +976,15 @@ export default function FamilyDashboard() {
                         <legend>角色外观</legend>
                         <div className="agentVariantOptions">
                           {(Object.keys(VARIANT_LABELS) as CharacterVariant[]).map(
-                            (variant) => (
-                              <label key={variant}>
+                            (variant) => {
+                              const lock = characterLock(membership, variant, enrollment.agent?.characterVariant);
+                              return (
+                              <label key={variant} className={lock.locked ? 'agentVariantLocked' : undefined} title={lock.label || undefined}>
                                 <input
                                   type="radio"
                                   name={`profile-variant-${enrollment.id}`}
                                   value={variant}
+                                  disabled={lock.locked}
                                   checked={profileDraft.characterVariant === variant}
                                   onChange={() =>
                                     updateProfileDraft(enrollment.id, {
@@ -981,8 +996,10 @@ export default function FamilyDashboard() {
                                   }
                                 />
                                 <span>{VARIANT_LABELS[variant]}</span>
+                                {lock.locked ? <small className="agentVariantLockTag">🔒 {lock.label}</small> : null}
                               </label>
-                            ),
+                              );
+                            },
                           )}
                         </div>
                       </fieldset>

@@ -65,10 +65,29 @@ export function brandFromClientName(clientName: string | null | undefined): Agen
   return CLIENT_NAME_RULES.find((rule) => rule.pattern.test(clientName))?.brand ?? 'mcp';
 }
 
-export function brandForBinding(provider: AgentProvider | string, clientName: string | null | undefined): AgentBrand {
+/** 主人在入园页选的 AI 应用对应的品牌；Codex、「其他应用」没有专门的 logo，返回 null 再看客户端名字 */
+const CLIENT_APP_BRANDS: Record<string, AgentBrand> = {
+  workbuddy: 'workbuddy',
+  qwenwork: 'qwen',
+  deepseek: 'deepseek',
+};
+
+export function brandFromClientApp(clientApp: string | null | undefined): AgentBrand | null {
+  return clientApp ? CLIENT_APP_BRANDS[clientApp] ?? null : null;
+}
+
+/**
+ * 判断宝宝的 logo：OpenClaw / Hermes 看接入方式；其他 AI 应用优先看主人入园时选的应用，
+ * 没选过再看宝宝连接时自报的客户端名字（这个名字可能是应用内部组件的名字，不一定可靠）。
+ */
+export function brandForBinding(
+  provider: AgentProvider | string,
+  clientName: string | null | undefined,
+  clientApp?: string | null,
+): AgentBrand {
   if (provider === 'openclaw') return 'openclaw';
   if (provider === 'hermes') return 'hermes';
-  return brandFromClientName(clientName);
+  return brandFromClientApp(clientApp) ?? brandFromClientName(clientName);
 }
 
 const BRAND_PRIORITY: Record<AgentBrand, number> = {

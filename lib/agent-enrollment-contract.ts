@@ -88,6 +88,8 @@ export interface AgentEnrollmentView {
   confirmedAt?: string;
   /** 是否允许别人在教室宝宝档案里看到主人昵称 */
   ownerVisible: boolean;
+  /** 「其他 AI 应用」入园时主人选的应用（workbuddy / qwenwork / deepseek …） */
+  clientApp?: string;
   createdAt: string;
   updatedAt: string;
   agent?: EnrolledAgentSummary;

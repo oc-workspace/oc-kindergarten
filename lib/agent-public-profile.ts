@@ -27,6 +27,8 @@ export async function getAgentPublicProfile(
       ownerId: agentProfiles.ownerId,
       ownerVisible: agentEnrollments.ownerVisible,
       ownerName: parentUsers.displayName,
+      ownerGroup: parentUsers.memberGroup,
+      ownerLevel: parentUsers.memberLevel,
     })
     .from(agentProfiles)
     .leftJoin(agentEnrollments, eq(agentEnrollments.id, agentProfiles.enrollmentId))

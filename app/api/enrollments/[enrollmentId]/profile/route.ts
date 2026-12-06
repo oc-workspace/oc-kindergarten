@@ -7,6 +7,7 @@ import {
   updateAgentEnrollmentProfile,
 } from '@/lib/agent-enrollments';
 import { dispatchPendingOutbox } from '@/lib/durable-agent-store';
+import { characterChangeError } from '@/lib/member-levels';
 import { authenticatedParentUserId } from '@/lib/parent-session';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,15 @@ export async function PATCH(
   const parsed = parseAgentActivation(input);
   if (!parsed.ok) {
     return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
+  }
+
+  const characterError = await characterChangeError(
+    parentUserId,
+    context.params.enrollmentId,
+    parsed.activation.characterVariant,
+  );
+  if (characterError) {
+    return NextResponse.json({ ok: false, error: characterError, code: 'character_locked' }, { status: 403 });
   }
 
   try {

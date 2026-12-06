@@ -39,6 +39,10 @@ for (const viewer of [null, OTHER]) {
   assert.ok(!JSON.stringify(profile).includes('小明妈妈'));
   assert.ok(!JSON.stringify(profile).includes(OWNER));
 }
+// 主人没公开时不带身份徽章；公开时带。
+assert.equal('ownerBadge' in toAgentPublicProfile({ ...base, ownerGroup: 'principal', ownerLevel: 1 }, OTHER), false);
+assert.equal(toAgentPublicProfile({ ...base, ownerVisible: true, ownerGroup: 'principal', ownerLevel: 1 }, OTHER).ownerBadge, '🏫 园长');
+assert.equal(toAgentPublicProfile({ ...base, ownerVisible: true, ownerGroup: 'student', ownerLevel: 3 }, OTHER).ownerBadge, '🎒 学员 · 中班');
 // 主人允许公开：别人看到昵称。
 assert.deepEqual(toAgentPublicProfile({ ...base, ownerVisible: true }, OTHER).owner, { visible: true, name: '小明妈妈' });
 assert.deepEqual(toAgentPublicProfile({ ...base, ownerVisible: true }, null).owner, { visible: true, name: '小明妈妈' });
@@ -102,8 +106,14 @@ assert.ok(serverLib.includes('isNull(agentProfiles.archivedAt)'));
 
 // 界面设置：透明度有上下限，坏数据回到默认。
 assert.deepEqual(sanitizeUiSettings(null), DEFAULT_UI_SETTINGS);
-assert.deepEqual(sanitizeUiSettings({ panelBackgroundAlpha: 0, panelTextAlpha: 0.1 }), { panelBackgroundAlpha: 0.2, panelTextAlpha: 0.5 });
-assert.deepEqual(sanitizeUiSettings({ panelBackgroundAlpha: 0.634, panelTextAlpha: 3 }), { panelBackgroundAlpha: 0.63, panelTextAlpha: 1 });
+assert.deepEqual(
+  sanitizeUiSettings({ panelBackgroundAlpha: 0, panelTextAlpha: 0.1, nameTag2DScale: 0.1, nameTag3DScale: 9 }),
+  { panelBackgroundAlpha: 0.2, panelTextAlpha: 0.5, nameTag2DScale: 0.8, nameTag3DScale: 2 },
+);
+assert.deepEqual(
+  sanitizeUiSettings({ panelBackgroundAlpha: 0.634, panelTextAlpha: 3, nameTag3DScale: 1.456 }),
+  { panelBackgroundAlpha: 0.63, panelTextAlpha: 1, nameTag2DScale: 1, nameTag3DScale: 1.46 },
+);
 assert.deepEqual(sanitizeUiSettings({ panelBackgroundAlpha: 'x' }), DEFAULT_UI_SETTINGS);
 
 // 名牌 logo：文件都在，SVG 带明确宽高（2D 画布要用），不含脚本或外链。

@@ -134,6 +134,12 @@ import {
 import { agentIncomingMessageNotice } from '@/lib/agent-message-presentation';
 import AgentRingMenu, { type AgentRingMenuItem } from '@/components/AgentRingMenu';
 import AgentProfilePanel from '@/components/AgentProfilePanel';
+import {
+  UI_SETTINGS_EVENT,
+  UI_SETTINGS_STORAGE_KEY,
+  applyUiSettings,
+  loadUiSettings,
+} from '@/lib/classroom-ui-settings';
 import AgentRecentLogPanel from '@/components/AgentRecentLogPanel';
 import {
   isAgentRecentLogUnreadCandidate,
@@ -654,6 +660,27 @@ function drawAgentNameTag(
   }
   context.fillStyle = '#17324a';
   context.fillText(label, x + (width + iconSpace) / 2, y + NAME_TAG_HEIGHT / 2 + 0.5);
+  context.restore();
+}
+
+/** 按「界面设置」放大 / 缩小名牌：以名牌下方小三角的尖为中心，名牌仍然指着宝宝头顶 */
+function withNameTagScale(
+  context: CanvasRenderingContext2D,
+  layout: { y: number; pointerX: number },
+  scale: number,
+  draw: () => void,
+) {
+  if (Math.abs(scale - 1) < 0.001) {
+    draw();
+    return;
+  }
+  const anchorX = layout.pointerX;
+  const anchorY = layout.y + NAME_TAG_HEIGHT + 2;
+  context.save();
+  context.translate(anchorX, anchorY);
+  context.scale(scale, scale);
+  context.translate(-anchorX, -anchorY);
+  draw();
   context.restore();
 }
 
@@ -1309,6 +1336,29 @@ export default function ClassroomSimulation({
   const [agentRingMenu, setAgentRingMenu] = useState<{ agentId: string; x: number; y: number } | null>(null);
   const [logPanelAgentId, setLogPanelAgentId] = useState<string | null>(null);
   const [profilePanelAgentId, setProfilePanelAgentId] = useState<string | null>(null);
+  // 「界面设置」里的名牌大小：2D 画在文字层上按这个比例缩放；3D 用 CSS 变量（applyUiSettings 写入）
+  const nameTag2DScaleRef = useRef(1);
+  useEffect(() => {
+    const sync = () => {
+      const settings = loadUiSettings();
+      nameTag2DScaleRef.current = settings.nameTag2DScale;
+      applyUiSettings(settings);
+    };
+    sync();
+    const onChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ nameTag2DScale?: number }>).detail;
+      if (typeof detail?.nameTag2DScale === 'number') nameTag2DScaleRef.current = detail.nameTag2DScale;
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === UI_SETTINGS_STORAGE_KEY) sync();
+    };
+    window.addEventListener(UI_SETTINGS_EVENT, onChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(UI_SETTINGS_EVENT, onChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const closeAgentProfile = useCallback(() => setProfilePanelAgentId(null), []);
   const logPanelAgentIdRef = useRef<string | null>(null);
   const [logRefreshToken, setLogRefreshToken] = useState(0);
@@ -3055,8 +3105,10 @@ export default function ClassroomSimulation({
           ? { ...agent, name: `${agent.name} · 操控中` }
           : agent;
         const layout = agentNameTagLayout(tagContext, tagAgent, icon);
-        drawAgentNameTag(tagContext, tagAgent, icon, layout, ownedAgentIdsRef.current.has(agent.id));
-        drawUnreadBadge(tagContext, layout, unreadCountsRef.current[agent.id] ?? 0);
+        withNameTagScale(tagContext, layout, nameTag2DScaleRef.current, () => {
+          drawAgentNameTag(tagContext, tagAgent, icon, layout, ownedAgentIdsRef.current.has(agent.id));
+          drawUnreadBadge(tagContext, layout, unreadCountsRef.current[agent.id] ?? 0);
+        });
       }
       if (roam2DRef.current.active) {
         const roamer = roam2DRef.current;
@@ -3066,7 +3118,10 @@ export default function ClassroomSimulation({
           name: `访客 · ${ROAM_2D_VARIANT_LABELS[roamer.variant]}`,
           color: '#297db6',
         } as RuntimeAgent;
-        drawAgentNameTag(tagContext, roamerTagProxy);
+        const roamerLayout = agentNameTagLayout(tagContext, roamerTagProxy);
+        withNameTagScale(tagContext, roamerLayout, nameTag2DScaleRef.current, () => {
+          drawAgentNameTag(tagContext, roamerTagProxy, null, roamerLayout);
+        });
       }
 
       animationFrame = window.requestAnimationFrame(render);
@@ -3941,6 +3996,7 @@ export default function ClassroomSimulation({
             <ClassroomSkinPicker className="parentEntryLink" isAdmin={isAdmin} hideWhenReadOnly />
             <a className="parentEntryLink" href="/admin/feedback">家长反馈</a>
             <a className="parentEntryLink" href="/admin/courses">课程管理</a>
+            <a className="parentEntryLink" href="/admin/users">用户管理</a>
             <a className="parentEntryLink" href="/">返回教室</a>
           </nav>
         </header>

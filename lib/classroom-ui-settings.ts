@@ -1,5 +1,5 @@
 // 教室「界面设置」：每个用户在自己浏览器里调的界面偏好（和 3D 阳光设置一样存在本机）。
-// 目前是游戏弹窗（最近动态、宝宝档案、新手学习区等）的背景和文字透明度。
+// 包括：游戏弹窗（最近动态、宝宝档案、新手学习区等）的背景和文字透明度，2D / 3D 教室名牌大小。
 
 export const UI_SETTINGS_STORAGE_KEY = 'oc-kindergarten:ui-settings-v1';
 export const UI_SETTINGS_EVENT = 'oc-kindergarten:ui-settings-change';
@@ -9,21 +9,31 @@ export interface ClassroomUiSettings {
   panelBackgroundAlpha: number;
   /** 弹窗文字（内容）不透明度，1 = 完全不透明 */
   panelTextAlpha: number;
+  /** 2D 教室名牌缩放，1 = 原大小 */
+  nameTag2DScale: number;
+  /** 3D 教室名牌缩放，1 = 原大小 */
+  nameTag3DScale: number;
 }
 
 export const DEFAULT_UI_SETTINGS: ClassroomUiSettings = {
   panelBackgroundAlpha: 1,
   panelTextAlpha: 1,
+  nameTag2DScale: 1,
+  nameTag3DScale: 1,
 };
 
-/** 太透明会看不清：背景最低 20%，文字最低 50% */
-export const UI_ALPHA_LIMITS = {
+/** 太透明会看不清：背景最低 20%，文字最低 50%；名牌 80%–200% */
+export const UI_SETTING_LIMITS = {
   panelBackgroundAlpha: { min: 0.2, max: 1 },
   panelTextAlpha: { min: 0.5, max: 1 },
+  nameTag2DScale: { min: 0.8, max: 1.6 },
+  nameTag3DScale: { min: 0.8, max: 2 },
 } as const;
+/** 兼容旧名字 */
+export const UI_ALPHA_LIMITS = UI_SETTING_LIMITS;
 
 function clampAlpha(value: unknown, key: keyof ClassroomUiSettings): number {
-  const { min, max } = UI_ALPHA_LIMITS[key];
+  const { min, max } = UI_SETTING_LIMITS[key];
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_UI_SETTINGS[key];
   return Math.round(Math.min(max, Math.max(min, value)) * 100) / 100;
 }
@@ -33,6 +43,8 @@ export function sanitizeUiSettings(input: unknown): ClassroomUiSettings {
   return {
     panelBackgroundAlpha: clampAlpha(record.panelBackgroundAlpha, 'panelBackgroundAlpha'),
     panelTextAlpha: clampAlpha(record.panelTextAlpha, 'panelTextAlpha'),
+    nameTag2DScale: clampAlpha(record.nameTag2DScale, 'nameTag2DScale'),
+    nameTag3DScale: clampAlpha(record.nameTag3DScale, 'nameTag3DScale'),
   };
 }
 
@@ -52,6 +64,7 @@ export function applyUiSettings(settings: ClassroomUiSettings): void {
   const root = document.documentElement;
   root.style.setProperty('--ui-panel-bg-alpha', String(settings.panelBackgroundAlpha));
   root.style.setProperty('--ui-panel-text-alpha', String(settings.panelTextAlpha));
+  root.style.setProperty('--ui-nametag-3d-scale', String(settings.nameTag3DScale));
 }
 
 export function saveUiSettings(settings: ClassroomUiSettings): ClassroomUiSettings {

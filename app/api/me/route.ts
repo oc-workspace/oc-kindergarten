@@ -4,6 +4,7 @@ import {
   getBetaParticipation,
   parseBetaParticipationInput,
 } from '@/lib/beta-participation';
+import { getMemberCharacterAvailability } from '@/lib/member-levels';
 import { updateParentOnboarding } from '@/lib/parent-onboarding';
 import { parseParentProfilePatch } from '@/lib/parent-profile-contract';
 import { authenticatedParentUserId } from '@/lib/parent-session';
@@ -27,8 +28,11 @@ export async function GET() {
       { status: 401 },
     );
   }
-  const betaParticipation = await getBetaParticipation(parentUserId);
-  return NextResponse.json({ ok: true, parent, betaParticipation });
+  const [betaParticipation, membership] = await Promise.all([
+    getBetaParticipation(parentUserId),
+    getMemberCharacterAvailability(parentUserId),
+  ]);
+  return NextResponse.json({ ok: true, parent, betaParticipation, membership });
 }
 
 export async function PATCH(request: Request) {

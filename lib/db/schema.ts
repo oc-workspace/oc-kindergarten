@@ -30,6 +30,9 @@ export const parentUsers = pgTable(
     avatarUrl: text('avatar_url'),
     timezone: text('timezone'),
     language: text('language'),
+    // 用户组：园长（总管理员）/ 老师（管理员）/ 学员（普通用户）；等级见 lib/member-level-contract.ts
+    memberGroup: text('member_group').notNull().default('student'),
+    memberLevel: integer('member_level').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -38,6 +41,12 @@ export const parentUsers = pgTable(
       table.oidcIssuer,
       table.oidcSubject,
     ),
+    index('parent_users_member_group_idx').on(table.memberGroup),
+    check(
+      'parent_users_member_group_check',
+      sql`${table.memberGroup} in ('principal', 'teacher', 'student')`,
+    ),
+    check('parent_users_member_level_check', sql`${table.memberLevel} between 1 and 9`),
   ],
 );
 
@@ -95,6 +104,8 @@ export const agentEnrollments = pgTable(
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     // 主人是否允许别人在教室宝宝档案里看到主人昵称；默认不允许（显示「神秘人」）
     ownerVisible: boolean('owner_visible').notNull().default(false),
+    // 主人在入园页选的 AI 应用（workbuddy / qwenwork / deepseek / codex / other），决定名牌 logo
+    clientApp: text('client_app'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -747,5 +758,20 @@ export const skillLikes = pgTable(
   },
   (table) => [
     uniqueIndex('skill_likes_pair_uq').on(table.skillId, table.parentUserId),
+  ],
+);
+
+// 宝宝形象（男孩、女孩、无性别以外的，例如兔子）开放给哪些用户组；学员还可以要求最低等级。
+// 没有记录的形象只有园长能用。
+export const characterAccess = pgTable(
+  'character_access',
+  {
+    variant: text('variant').primaryKey(),
+    allowedGroups: text('allowed_groups').array().notNull().default(sql`'{}'::text[]`),
+    minStudentLevel: integer('min_student_level').notNull().default(1),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    check('character_access_min_level_check', sql`${table.minStudentLevel} between 1 and 9`),
   ],
 );

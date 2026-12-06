@@ -90,6 +90,7 @@ type EnrollmentViewRow = {
   pairedAt: Date | null;
   confirmedAt: Date | null;
   ownerVisible: boolean;
+  clientApp: string | null;
   createdAt: Date;
   updatedAt: Date;
   profileAgentId: string | null;
@@ -119,6 +120,7 @@ const enrollmentViewSelection = {
   pairedAt: agentEnrollments.pairedAt,
   confirmedAt: agentEnrollments.confirmedAt,
   ownerVisible: agentEnrollments.ownerVisible,
+  clientApp: agentEnrollments.clientApp,
   createdAt: agentEnrollments.createdAt,
   updatedAt: agentEnrollments.updatedAt,
   profileAgentId: agentProfiles.agentId,
@@ -263,6 +265,7 @@ function rowToEnrollmentView(
       ? {}
       : { confirmedAt: row.confirmedAt.toISOString() }),
     ownerVisible: row.ownerVisible,
+    ...(row.clientApp === null ? {} : { clientApp: row.clientApp }),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     ...(agent === undefined ? {} : { agent }),

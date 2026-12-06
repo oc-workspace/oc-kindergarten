@@ -120,6 +120,13 @@
       "when": 1796538257593,
       "tag": "0016_agent_owner_visible",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796540578614,
+      "tag": "0017_member_levels",
+      "breakpoints": true
     }
   ]
 }

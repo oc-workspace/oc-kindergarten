@@ -1,6 +1,7 @@
 'use client';
 
 import AgentOwnerVisibilityField from '@/components/AgentOwnerVisibilityField';
+import { characterLock, useMembership } from '@/components/useMembership';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
@@ -261,6 +262,7 @@ export default function AgentEnrollmentPanel({
   beginner: boolean;
   showOriginalGuide: () => void;
 }) {
+  const membership = useMembership();
   const [enrollments, setEnrollments] = useState<AgentEnrollment[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -807,7 +809,7 @@ export default function AgentEnrollmentPanel({
         </div>
         <p role="note"><strong>安全提示：</strong>{ACCOUNT_TOKEN_WARNING}想知道幼儿园能看到什么、看不到什么，请看 <a href="/beta-guide#safety-title">安全与隐私说明</a>。</p>
         <p role="note"><strong>对话气泡：</strong>{PRIVATE_BUBBLE_TIP}你和 AI 的对话会以「🔒 仅你可见」的虚线气泡出现在教室里，别的主人和访客都看不到。以后不同主人的 AI 之间的对话会用公开气泡，所有人都能看到。</p>
-        <McpClientGuide origin={origin} token={secret.token} renderCopy={renderAdvancedCopy} />
+        <McpClientGuide origin={origin} token={secret.token} renderCopy={renderAdvancedCopy} enrollmentId={enrollmentId} />
         <div className="agentPairingActions">
           <button
             className="parentSecondaryAction"
@@ -924,12 +926,15 @@ export default function AgentEnrollmentPanel({
           ) : null}
           <div className="agentVariantOptions">
             {(Object.keys(VARIANT_LABELS) as CharacterVariant[]).map(
-              (variant) => (
-                <label key={variant}>
+              (variant) => {
+                const lock = characterLock(membership, variant);
+                return (
+                <label key={variant} className={lock.locked ? 'agentVariantLocked' : undefined} title={lock.label || undefined}>
                   <input
                     type="radio"
                     name={`variant-${enrollment.id}`}
                     value={variant}
+                    disabled={lock.locked}
                     checked={activation.characterVariant === variant}
                     onChange={() =>
                       updateActivation(enrollment.id, {
@@ -941,8 +946,10 @@ export default function AgentEnrollmentPanel({
                     }
                   />
                   <span>{VARIANT_LABELS[variant]}</span>
+                  {lock.locked ? <small className="agentVariantLockTag">🔒 {lock.label}</small> : null}
                 </label>
-              ),
+                );
+              },
             )}
           </div>
         </fieldset>
@@ -1081,7 +1088,7 @@ export default function AgentEnrollmentPanel({
                 provider === 'mcp' ? (
                   connection ? (
                     <>
-                      <McpClientGuide origin={origin} token={connection.token} renderCopy={copyItem} />
+                      <McpClientGuide origin={origin} token={connection.token} renderCopy={copyItem} enrollmentId={enrollment.id} />
                     </>
                   ) : (
                     <>

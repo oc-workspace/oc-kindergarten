@@ -33,10 +33,13 @@ export default function McpClientGuide({
   origin,
   token,
   renderCopy,
+  enrollmentId,
 }: {
   origin: string;
   token: string;
   renderCopy: CopyRenderer;
+  /** 有值时把主人选的应用记到这条入园记录上（名牌 logo 用它判断，比宝宝自报的名字可靠） */
+  enrollmentId?: string;
 }) {
   const [client, setClient] = useState<McpClient | null>(null);
 
@@ -49,6 +52,16 @@ export default function McpClientGuide({
       // 读不到本地设置时让主人重新选
     }
   }, []);
+
+  // 主人选的应用（包括上次记住的）同步到服务器，失败不影响看步骤
+  useEffect(() => {
+    if (!client || !enrollmentId) return;
+    void fetch(`/api/enrollments/${encodeURIComponent(enrollmentId)}/client-app`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientApp: client }),
+    }).catch(() => undefined);
+  }, [client, enrollmentId]);
 
   const choose = (next: McpClient) => {
     setClient(next);
