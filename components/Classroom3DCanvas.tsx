@@ -168,9 +168,11 @@ interface Classroom3DCanvasProps {
   canInteractProps: boolean;
   /** 宝宝 → Agent 品牌，用来在名牌前显示 logo */
   agentBrands?: Record<string, AgentBrand>;
+  /** 宝宝 → 还没看的新消息数，显示在名牌上 */
+  agentUnread?: Record<string, number>;
   /** 点书架、写画桌或标识牌：让宝宝走过去并打开对应面板 */
   onOpenZone?: (zone: ClassroomZoneLink) => void;
-  onSelectAgent: (agentId: string) => void;
+  onSelectAgent: (agentId: string, point?: { clientX: number; clientY: number }) => void;
   onStartOwnedControl: (agentId: string) => void;
   onReleaseControl: (reason?: string) => void;
   onToggleVisitorRoam: () => void;
@@ -676,6 +678,7 @@ export default function Classroom3DCanvas({
   agentSpeech,
   canInteractProps,
   agentBrands = {},
+  agentUnread = {},
   onOpenZone,
   onSelectAgent,
   onStartOwnedControl,
@@ -1456,7 +1459,7 @@ export default function Classroom3DCanvas({
       if (agentHits.length > 0) {
         const hitAgentId = agentHits[0].object.userData.agentId as string | undefined;
         if (hitAgentId && hitAgentId !== '__visitor_roamer__') {
-          onSelectAgentRef.current(hitAgentId);
+          onSelectAgentRef.current(hitAgentId, { clientX: event.clientX, clientY: event.clientY });
           return;
         }
       }
@@ -2390,8 +2393,10 @@ export default function Classroom3DCanvas({
               top: `${item.yPercent}%`,
               borderColor: item.color,
             }}
-            onClick={() => {
-              if (item.id !== '__visitor_roamer__') onSelectAgent(item.id);
+            onClick={(event) => {
+              if (item.id !== '__visitor_roamer__') {
+                onSelectAgent(item.id, { clientX: event.clientX, clientY: event.clientY });
+              }
             }}
           >
             {agentBrands[item.id] ? (
@@ -2406,6 +2411,11 @@ export default function Classroom3DCanvas({
               />
             ) : null}
             <span>{item.controlled && item.id !== '__visitor_roamer__' ? `${item.name} · 操控中` : item.name}</span>
+            {(agentUnread[item.id] ?? 0) > 0 ? (
+              <span className="classroom3DNameTagBadge" aria-label={`${agentUnread[item.id]} 条新动态`}>
+                {(agentUnread[item.id] ?? 0) > 9 ? '9+' : agentUnread[item.id]}
+              </span>
+            ) : null}
           </div>
         ))}
         {overlays.flatMap((item) => {

@@ -132,6 +132,12 @@ import {
   parseAgentRuntimeEvent,
 } from '@/lib/agent-event-contract';
 import { agentIncomingMessageNotice } from '@/lib/agent-message-presentation';
+import AgentRingMenu, { type AgentRingMenuItem } from '@/components/AgentRingMenu';
+import AgentRecentLogPanel from '@/components/AgentRecentLogPanel';
+import {
+  isAgentRecentLogUnreadCandidate,
+  type AgentRecentLogItem,
+} from '@/lib/agent-recent-log-contract';
 import {
   agentMessageVisibility,
   PRIVATE_BUBBLE_LABEL,
@@ -648,6 +654,61 @@ function drawAgentNameTag(
   context.restore();
 }
 
+const NAME_TAG_BADGE_FONT = '800 7px ui-sans-serif, system-ui, sans-serif';
+
+/** 名牌右上角的红色未读数：宝宝说了话但主人还没在「最近动态」里看过。 */
+function drawUnreadBadge(
+  context: CanvasRenderingContext2D,
+  layout: AgentNameTagLayout,
+  count: number,
+) {
+  if (count <= 0) return;
+  const label = count > 9 ? '9+' : String(count);
+  context.save();
+  context.font = NAME_TAG_BADGE_FONT;
+  const radius = 5.5;
+  const width = Math.max(radius * 2, context.measureText(label).width + 6);
+  const centerX = layout.x + layout.width - 1;
+  const centerY = layout.y;
+  context.fillStyle = '#e5484d';
+  context.strokeStyle = '#ffffff';
+  context.lineWidth = 1.2;
+  context.beginPath();
+  context.roundRect(centerX - width / 2, centerY - radius, width, radius * 2, radius);
+  context.fill();
+  context.stroke();
+  context.fillStyle = '#ffffff';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(label, centerX, centerY + 0.5);
+  context.restore();
+}
+
+/** 每只宝宝「最近动态」看到哪儿了，只存在这台电脑的浏览器里。 */
+const AGENT_LOG_SEEN_STORAGE_KEY = 'oc-kindergarten-agent-log-seen';
+
+function readAgentLogSeen(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(AGENT_LOG_SEEN_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, string>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function markAgentLogSeen(agentId: string) {
+  try {
+    const seen = readAgentLogSeen();
+    seen[agentId] = new Date().toISOString();
+    window.localStorage.setItem(AGENT_LOG_SEEN_STORAGE_KEY, JSON.stringify(seen));
+  } catch {
+    // 存不了就算了，下次打开页面未读数可能偏多
+  }
+}
+
 const CHARACTER_ASSETS: Record<
   AgentAppearancePreset,
   Record<CharacterId, Pick<AgentSpec, 'movingImage' | 'stateImages'>>
@@ -1058,6 +1119,8 @@ export default function ClassroomSimulation({
   welcomeAgentId,
 }: ClassroomSimulationProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // 2D 教室的文字（名牌、未读数）单独画在这层，按屏幕实际分辨率绘制，画面仍是像素风
+  const textCanvasRef = useRef<HTMLCanvasElement>(null);
   const profilesRef = useRef(new Map<string, AgentProfile>());
   const agentsRef = useRef<RuntimeAgent[]>([]);
   const imagesRef = useRef<Partial<Record<ImageKey, HTMLImageElement>>>({});
@@ -1239,6 +1302,69 @@ export default function ClassroomSimulation({
 
   const [sunlightPanelOpen, setSunlightPanelOpen] = useState(false);
   const [infoPanelOpen, setInfoPanelOpen] = useState(false);
+  // 点自己的宝宝弹出的环形菜单，以及宝宝的「最近动态」面板
+  const [agentRingMenu, setAgentRingMenu] = useState<{ agentId: string; x: number; y: number } | null>(null);
+  const [logPanelAgentId, setLogPanelAgentId] = useState<string | null>(null);
+  const logPanelAgentIdRef = useRef<string | null>(null);
+  const [logRefreshToken, setLogRefreshToken] = useState(0);
+  const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
+  const unreadCountsRef = useRef<Record<string, number>>({});
+  useEffect(() => {
+    unreadCountsRef.current = unreadCounts;
+  }, [unreadCounts]);
+  const openAgentLog = useCallback((agentId: string) => {
+    setAgentRingMenu(null);
+    logPanelAgentIdRef.current = agentId;
+    setLogPanelAgentId(agentId);
+    markAgentLogSeen(agentId);
+    setUnreadCounts((current) => (current[agentId] ? { ...current, [agentId]: 0 } : current));
+  }, []);
+  const closeAgentLog = useCallback(() => {
+    const agentId = logPanelAgentIdRef.current;
+    if (agentId) markAgentLogSeen(agentId);
+    logPanelAgentIdRef.current = null;
+    setLogPanelAgentId(null);
+  }, []);
+  const closeAgentRingMenu = useCallback(() => setAgentRingMenu(null), []);
+  // 打开页面时，按上次看到的位置算出每只自己宝宝的未读数
+  const unreadOwnedKey = [...ownedAgentIds].sort().join('|');
+  useEffect(() => {
+    if (!initialSignedIn || !unreadOwnedKey) return;
+    let cancelled = false;
+    const seen = readAgentLogSeen();
+    void Promise.all(
+      unreadOwnedKey.split('|').slice(0, 10).map(async (agentId) => {
+        try {
+          const response = await fetch(
+            `/api/classroom/agents/${encodeURIComponent(agentId)}/recent-log?limit=100`,
+            { cache: 'no-store' },
+          );
+          if (!response.ok) return [agentId, 0] as const;
+          const payload = (await response.json()) as { items?: AgentRecentLogItem[] };
+          const since = seen[agentId] ? Date.parse(seen[agentId]) : 0;
+          const count = (payload.items ?? []).filter(
+            (item) => isAgentRecentLogUnreadCandidate(item) && Date.parse(item.at) > since,
+          ).length;
+          return [agentId, count] as const;
+        } catch {
+          return [agentId, 0] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      setUnreadCounts((current) => {
+        const next = { ...current };
+        for (const [agentId, count] of entries) {
+          if (logPanelAgentIdRef.current === agentId) continue;
+          next[agentId] = Math.max(next[agentId] ?? 0, count);
+        }
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialSignedIn, unreadOwnedKey]);
   // 电脑版首页左上角的菜单：默认收起，避免一排按钮挡住教室画面。
   const [siteMenuOpen, setSiteMenuOpen] = useState(false);
   const siteMenuRef = useRef<HTMLDivElement | null>(null);
@@ -2299,6 +2425,18 @@ export default function ClassroomSimulation({
           });
         }
       }
+      // 「最近动态」：面板开着就刷新；没开时，宝宝新说的话记成未读，名牌上显示数字
+      if (!immediate && ownedAgentIdsRef.current.has(event.agentId)) {
+        if (logPanelAgentIdRef.current === event.agentId) {
+          setLogRefreshToken((current) => current + 1);
+          if (event.type === 'agent.message') markAgentLogSeen(event.agentId);
+        } else if (event.type === 'agent.message' && event.direction === 'outgoing') {
+          setUnreadCounts((current) => ({
+            ...current,
+            [event.agentId]: (current[event.agentId] ?? 0) + 1,
+          }));
+        }
+      }
       return true;
     },
     [
@@ -2660,8 +2798,34 @@ export default function ClassroomSimulation({
 
     let animationFrame = 0;
 
+    const textCanvas = textCanvasRef.current;
+    const textContext = textCanvas?.getContext('2d') ?? null;
+
     const render = (time: number) => {
       context.clearRect(0, 0, WORLD_SIZE.width, WORLD_SIZE.height);
+      // 文字层按显示尺寸 × 屏幕像素密度绘制，坐标仍用教室的世界坐标
+      let tagContext: CanvasRenderingContext2D = context;
+      if (textCanvas && textContext) {
+        const bounds = canvas.getBoundingClientRect();
+        const pixelRatio = Math.min(3, window.devicePixelRatio || 1);
+        const textWidth = Math.max(1, Math.round(bounds.width * pixelRatio));
+        const textHeight = Math.max(1, Math.round(bounds.height * pixelRatio));
+        if (textCanvas.width !== textWidth || textCanvas.height !== textHeight) {
+          textCanvas.width = textWidth;
+          textCanvas.height = textHeight;
+        }
+        textContext.setTransform(
+          textWidth / WORLD_SIZE.width,
+          0,
+          0,
+          textHeight / WORLD_SIZE.height,
+          0,
+          0,
+        );
+        textContext.clearRect(0, 0, WORLD_SIZE.width, WORLD_SIZE.height);
+        textContext.imageSmoothingEnabled = true;
+        tagContext = textContext;
+      }
       context.imageSmoothingEnabled = false;
       context.drawImage(images.foundation, 0, 0);
       drawClassroom2DWindow(context, skyPhase2DRef.current);
@@ -2884,14 +3048,12 @@ export default function ClassroomSimulation({
       );
       for (const { agent } of nameTagLayers) {
         const icon = brandImage(agentBrandsRef.current[agent.id]);
-        if (agent.id === active2DPilotId) {
-          drawAgentNameTag(context, {
-            ...agent,
-            name: `${agent.name} · 操控中`,
-          }, icon);
-        } else {
-          drawAgentNameTag(context, agent, icon);
-        }
+        const tagAgent = agent.id === active2DPilotId
+          ? { ...agent, name: `${agent.name} · 操控中` }
+          : agent;
+        const layout = agentNameTagLayout(tagContext, tagAgent, icon);
+        drawAgentNameTag(tagContext, tagAgent, icon, layout);
+        drawUnreadBadge(tagContext, layout, unreadCountsRef.current[agent.id] ?? 0);
       }
       if (roam2DRef.current.active) {
         const roamer = roam2DRef.current;
@@ -2901,7 +3063,7 @@ export default function ClassroomSimulation({
           name: `访客 · ${ROAM_2D_VARIANT_LABELS[roamer.variant]}`,
           color: '#297db6',
         } as RuntimeAgent;
-        drawAgentNameTag(context, roamerTagProxy);
+        drawAgentNameTag(tagContext, roamerTagProxy);
       }
 
       animationFrame = window.requestAnimationFrame(render);
@@ -3279,7 +3441,7 @@ export default function ClassroomSimulation({
   };
 
   const handleSelectAgentById = useCallback(
-    (agentId: string) => {
+    (agentId: string, point?: { clientX: number; clientY: number }) => {
       const clickedAgent = agentsRef.current.find(
         (agent) => agent.id === agentId && agent.visible,
       );
@@ -3315,6 +3477,9 @@ export default function ClassroomSimulation({
           );
         }
       }
+
+      // 点自己的宝宝：在点的位置弹出环形菜单（最近动态 / 操控 / 宝宝档案）
+      setAgentRingMenu(clickedOwned && point ? { agentId, x: point.clientX, y: point.clientY } : null);
 
       // 归属名单可能过期（宝宝在页面打开后才入园）：点到「他人宝宝」时顺手刷新一次。
       if (!clickedOwned) void refreshOwnedAgentIds();
@@ -3512,7 +3677,7 @@ export default function ClassroomSimulation({
       characterLayers,
     );
     if (clickedAgentId) {
-      handleSelectAgentById(clickedAgentId);
+      handleSelectAgentById(clickedAgentId, { clientX: event.clientX, clientY: event.clientY });
       return;
     }
 
@@ -3676,6 +3841,36 @@ export default function ClassroomSimulation({
 
   const hudPortalTarget = !isAdminConsole && isMobileLayout ? drawerHudSlot : null;
   const closeMobileMenu = () => setMobileMenuOpen(false);
+  const logPanelAgent = logPanelAgentId
+    ? agentViews.find((agent) => agent.id === logPanelAgentId) ?? null
+    : null;
+  const ringMenuAgent = agentRingMenu
+    ? agentViews.find((agent) => agent.id === agentRingMenu.agentId && agent.visible) ?? null
+    : null;
+  const ringMenuItems: AgentRingMenuItem[] = ringMenuAgent
+    ? [
+        {
+          id: 'log',
+          icon: '💬',
+          label: '最近动态',
+          badge: unreadCounts[ringMenuAgent.id] ?? 0,
+          onSelect: () => openAgentLog(ringMenuAgent.id),
+        },
+        controlTarget.kind === 'owned-agent' && controlTarget.agentId === ringMenuAgent.id
+          ? { id: 'control', icon: '🎮', label: '操控中', disabled: true }
+          : {
+              id: 'control',
+              icon: '🎮',
+              label: '操控',
+              onSelect: () => {
+                setAgentRingMenu(null);
+                handleStartOwnedControl(ringMenuAgent.id);
+              },
+            },
+        { id: 'family', icon: '📋', label: '宝宝档案', href: '/family' },
+        { id: 'close', icon: '✕', label: '关闭', onSelect: () => setAgentRingMenu(null) },
+      ]
+    : [];
   const mobilePrimaryAction = (() => {
     if (isPilotingAny) {
       return {
@@ -3985,6 +4180,7 @@ export default function ClassroomSimulation({
                 data-selected-agent={selectedAgentView?.id ?? ''}
                 aria-label="动态注册的 AI agent 从教室入口入场，并在不同功能区之间移动的实时场景"
               />
+              <canvas ref={textCanvasRef} className="sceneTextLayer" aria-hidden="true" />
               <div className="agentSpeechLayer" aria-live="polite">
                 {agentViews.flatMap((agent) => {
                   const speech = agentSpeech[agent.id];
@@ -4195,6 +4391,7 @@ export default function ClassroomSimulation({
               agentBrands={agentBrands}
               onOpenZone={openZone}
               onSelectAgent={handleSelectAgentById}
+              agentUnread={unreadCounts}
               onStartOwnedControl={handleStartOwnedControl}
               onReleaseControl={handleReleaseControl}
               onToggleVisitorRoam={handleToggleVisitorRoam}
@@ -4206,6 +4403,25 @@ export default function ClassroomSimulation({
           )}
           {loadError && <div className="sceneLoading sceneError">{loadError}</div>}
           {zonePanel ? <ClassroomZonePanel zone={zonePanel} onClose={closeZonePanel} /> : null}
+          {logPanelAgent ? (
+            <AgentRecentLogPanel
+              agentId={logPanelAgent.id}
+              agentName={logPanelAgent.name}
+              accentColor={logPanelAgent.color}
+              refreshToken={logRefreshToken}
+              onClose={closeAgentLog}
+            />
+          ) : null}
+          {ringMenuAgent && agentRingMenu ? (
+            <AgentRingMenu
+              x={agentRingMenu.x}
+              y={agentRingMenu.y}
+              title={ringMenuAgent.name}
+              accentColor={ringMenuAgent.color}
+              items={ringMenuItems}
+              onClose={closeAgentRingMenu}
+            />
+          ) : null}
         </div>
         <div className="classroomNoticeRow">
           <output className="classroomNotice" aria-live="polite">
