@@ -10,7 +10,8 @@ import {
   characterAvailability,
   characterLockLabel,
   classroomBabyBadge,
-  classroomNameTagBadge,
+  classroomNameTagBadges,
+  isClassroomBadge,
   defaultTierRef,
   ownerBabyGroupChoiceError,
   ownerSelectableBabyGroups,
@@ -178,19 +179,25 @@ assert.ok(ownerBabyGroupChoiceError(seed, 'class', 42));
 assert.equal(classroomBabyBadge(seed, resolveTier(seed, 'baby', { groupKey: 'class', levelId: id('34') })), null);
 assert.equal(classroomBabyBadge(seed, resolveTier(seed, 'baby', { groupKey: 'assistant', levelId: id('42') })), '🧑‍🏫 中级小助教');
 assert.equal(classroomBabyBadge(seed, null), null);
-// 主人是老师的宝宝也显示（负责人确认）；家长、园长的普通上学宝宝不显示
+// 主人是园长 / 老师的宝宝也显示（负责人确认），按种类上色；家长的普通上学宝宝不显示
 {
   const classBaby = resolveTier(seed, 'baby', { groupKey: 'class', levelId: id('31') });
   const helper = resolveTier(seed, 'baby', { groupKey: 'assistant', levelId: id('41') });
   const teacherOwner = resolveTier(seed, 'user', { groupKey: 'teacher', levelId: id('12') });
   const parentOwner = resolveTier(seed, 'user', { groupKey: 'parent', levelId: id('21') });
   const principalOwner = resolveTier(seed, 'user', { groupKey: 'principal', levelId: id('01') });
-  assert.equal(classroomNameTagBadge(seed, classBaby, teacherOwner), '🍎 带班老师的宝宝');
-  assert.equal(classroomNameTagBadge(seed, helper, teacherOwner), '🧑‍🏫 初级小助教 · 🍎 带班老师的宝宝');
-  assert.equal(classroomNameTagBadge(seed, helper, parentOwner), '🧑‍🏫 初级小助教');
-  assert.equal(classroomNameTagBadge(seed, classBaby, parentOwner), null);
-  assert.equal(classroomNameTagBadge(seed, classBaby, principalOwner), null);
-  assert.equal(classroomNameTagBadge(seed, classBaby, null), null);
+  assert.deepEqual(classroomNameTagBadges(seed, classBaby, teacherOwner), [{ kind: 'teacher', text: '🍎 带班老师的宝宝' }]);
+  assert.deepEqual(classroomNameTagBadges(seed, classBaby, principalOwner), [{ kind: 'principal', text: '🏫 园长的宝宝' }]);
+  assert.deepEqual(classroomNameTagBadges(seed, helper, teacherOwner), [
+    { kind: 'teacher', text: '🍎 带班老师的宝宝' },
+    { kind: 'role', text: '🧑‍🏫 初级小助教' },
+  ]);
+  assert.deepEqual(classroomNameTagBadges(seed, helper, parentOwner), [{ kind: 'role', text: '🧑‍🏫 初级小助教' }]);
+  assert.deepEqual(classroomNameTagBadges(seed, classBaby, parentOwner), []);
+  assert.deepEqual(classroomNameTagBadges(seed, classBaby, null), []);
+  assert.equal(isClassroomBadge({ kind: 'teacher', text: 'x' }), true);
+  assert.equal(isClassroomBadge({ kind: 'vip', text: 'x' }), false);
+  assert.equal(isClassroomBadge({ kind: 'role', text: ' ' }), false);
 }
 
 // ---------- 形象开放：按宝宝的分组和等级；主人是园长的宝宝都能用 ----------
@@ -336,5 +343,10 @@ assert.ok(read('app/api/classroom/agent-brands/route.ts').includes('listClassroo
 for (const file of ['components/AdminMemberBoard.tsx', 'components/AdminBabyBoard.tsx', 'components/AdminTierBoard.tsx', 'components/FamilyDashboard.tsx', 'components/AgentEnrollmentPanel.tsx', 'lib/member-level-contract.ts']) {
   assert.ok(!read(file).includes('学员'), file);
 }
+
+for (const page of ['app/admin/courses/page.tsx', 'app/admin/courses/[slug]/page.tsx', 'app/admin/feedback/page.tsx', 'app/admin/users/page.tsx', 'app/admin/babies/page.tsx', 'app/admin/tiers/page.tsx']) {
+  assert.ok(read(page).includes('<AdminNav current='), `${page} 要有返回管理后台的导航`);
+}
+assert.ok(read('components/AdminNav.tsx').includes('href="/admin/classroom"'));
 
 console.log('verify-member-levels: ok');

@@ -10,7 +10,8 @@ import {
   characterAvailability,
   characterLockLabel,
   TEACHER_GROUP_KEY,
-  classroomNameTagBadge,
+  classroomNameTagBadges,
+  type ClassroomBadge,
   defaultLevel,
   defaultTierRef,
   findGroup,
@@ -234,7 +235,7 @@ export async function applyBabyGroupChoice(parentUserId: string, enrollmentId: s
 
 // ---------- 教室：名牌旁的宝宝徽章（只给不是默认分组的宝宝，例如小助教） ----------
 
-export async function listClassroomBabyBadges(): Promise<Record<string, string>> {
+export async function listClassroomBabyBadges(): Promise<Record<string, ClassroomBadge[]>> {
   const { database } = getDatabaseClient();
   const config = await loadTierConfig();
   const defaultKey = defaultTierRef(config, 'baby')?.groupKey ?? '';
@@ -251,16 +252,19 @@ export async function listClassroomBabyBadges(): Promise<Record<string, string>>
     .where(
       and(
         isNull(agentProfiles.archivedAt),
-        or(sql`${agentProfiles.babyGroup} <> ${defaultKey}`, eq(parentUsers.memberGroup, TEACHER_GROUP_KEY)),
+        or(
+          sql`${agentProfiles.babyGroup} <> ${defaultKey}`,
+          inArray(parentUsers.memberGroup, [TEACHER_GROUP_KEY, PRINCIPAL_GROUP_KEY]),
+        ),
       ),
     );
-  const badges: Record<string, string> = {};
+  const badges: Record<string, ClassroomBadge[]> = {};
   for (const row of rows) {
     const owner = row.ownerGroup && row.ownerLevelId
       ? resolveTier(config, 'user', { groupKey: row.ownerGroup, levelId: row.ownerLevelId })
       : null;
-    const badge = classroomNameTagBadge(config, resolveTier(config, 'baby', row), owner);
-    if (badge) badges[row.agentId] = badge;
+    const list = classroomNameTagBadges(config, resolveTier(config, 'baby', row), owner);
+    if (list.length > 0) badges[row.agentId] = list;
   }
   return badges;
 }

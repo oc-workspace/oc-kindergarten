@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 
 import AdminMemberBoard from '@/components/AdminMemberBoard';
+import AdminNav from '@/components/AdminNav';
 import { ADMIN_SESSION_COOKIE, isAdminSession } from '@/lib/admin-session';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +11,7 @@ export default function AdminUsersPage() {
   return (
     <main className="familyShell adminCourseShell">
       <a className="parentBrand familyBrand" href="/">OC Kindergarten</a>
+      <AdminNav current="/admin/users" />
       {isAdmin ? (
         <AdminMemberBoard />
       ) : (

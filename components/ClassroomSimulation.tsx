@@ -136,6 +136,11 @@ import AgentRingMenu, { type AgentRingMenuItem } from '@/components/AgentRingMen
 import AgentProfilePanel from '@/components/AgentProfilePanel';
 import LongSessionTip from '@/components/LongSessionTip';
 import {
+  isClassroomBadge,
+  type ClassroomBadge,
+  type ClassroomBadgeKind,
+} from '@/lib/member-level-contract';
+import {
   UI_SETTINGS_EVENT,
   UI_SETTINGS_STORAGE_KEY,
   applyUiSettings,
@@ -685,34 +690,51 @@ function withNameTagScale(
   context.restore();
 }
 
-const NAME_TAG_ROLE_FONT = '800 7px ui-sans-serif, system-ui, sans-serif';
+const NAME_TAG_ROLE_FONT = '900 8px ui-sans-serif, system-ui, sans-serif';
 
-/** 名牌边框外面右边的宝宝徽章（例如「🧑‍🏫 初级小助教」）；右边放不下就放左边。普通「上学」的宝宝没有。 */
-function drawRoleBadge(
+/** 名牌徽章的颜色：园长紫底金边、老师苹果红、小助教暖黄，一眼能认出来 */
+const ROLE_BADGE_COLORS: Record<ClassroomBadgeKind, { fill: string; stroke: string; text: string }> = {
+  principal: { fill: '#6b3fa0', stroke: '#f5c542', text: '#ffffff' },
+  teacher: { fill: '#d9472b', stroke: '#ffffff', text: '#ffffff' },
+  role: { fill: '#ffe08a', stroke: '#d99a1e', text: '#6b4200' },
+};
+
+/** 名牌边框外面右边的徽章（园长 / 老师的宝宝、小助教等）；右边放不下就放左边。家长的普通上学宝宝没有。 */
+function drawRoleBadges(
   context: CanvasRenderingContext2D,
   layout: AgentNameTagLayout,
-  badge: string | undefined,
+  badges: ClassroomBadge[] | undefined,
 ) {
-  if (!badge) return;
+  if (!badges || badges.length === 0) return;
   context.save();
   context.font = NAME_TAG_ROLE_FONT;
-  const height = NAME_TAG_HEIGHT - 4;
-  const width = Math.ceil(context.measureText(badge).width) + 8;
+  const height = NAME_TAG_HEIGHT - 1;
   const gap = 3;
+  const widths = badges.map((badge) => Math.ceil(context.measureText(badge.text).width) + 10);
+  const total = widths.reduce((sum, width) => sum + width, 0) + gap * (badges.length - 1);
   let x = layout.x + layout.width + gap;
-  if (x + width > WORLD_SIZE.width - 2) x = layout.x - gap - width;
+  if (x + total > WORLD_SIZE.width - 2) x = layout.x - gap - total;
   const y = layout.y + (NAME_TAG_HEIGHT - height) / 2;
-  context.fillStyle = 'rgba(255, 246, 214, 0.96)';
-  context.strokeStyle = '#d99a1e';
-  context.lineWidth = 1;
-  context.beginPath();
-  context.roundRect(x + 0.5, y + 0.5, width - 1, height - 1, height / 2);
-  context.fill();
-  context.stroke();
-  context.fillStyle = '#6b4200';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText(badge, x + width / 2, y + height / 2 + 0.5);
+  badges.forEach((badge, index) => {
+    const width = widths[index]!;
+    const colors = ROLE_BADGE_COLORS[badge.kind];
+    context.shadowColor = 'rgba(23, 50, 74, 0.35)';
+    context.shadowBlur = 3;
+    context.shadowOffsetY = 1;
+    context.fillStyle = colors.fill;
+    context.beginPath();
+    context.roundRect(x + 0.5, y + 0.5, width - 1, height - 1, height / 2);
+    context.fill();
+    context.shadowColor = 'transparent';
+    context.strokeStyle = colors.stroke;
+    context.lineWidth = 1.2;
+    context.stroke();
+    context.fillStyle = colors.text;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(badge.text, x + width / 2, y + height / 2 + 0.5);
+    x += width + gap;
+  });
   context.restore();
 }
 
@@ -1247,8 +1269,8 @@ export default function ClassroomSimulation({
   const agentBrandsRef = useRef<Record<string, AgentBrand>>({});
   const [agentBrands, setAgentBrands] = useState<Record<string, AgentBrand>>({});
   // 不是普通「上学」的宝宝（例如小助教）的徽章，名牌旁边显示，方便知道有问题找谁
-  const agentRoleBadgesRef = useRef<Record<string, string>>({});
-  const [agentRoleBadges, setAgentRoleBadges] = useState<Record<string, string>>({});
+  const agentRoleBadgesRef = useRef<Record<string, ClassroomBadge[]>>({});
+  const [agentRoleBadges, setAgentRoleBadges] = useState<Record<string, ClassroomBadge[]>>({});
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
@@ -3142,7 +3164,7 @@ export default function ClassroomSimulation({
         const layout = agentNameTagLayout(tagContext, tagAgent, icon);
         withNameTagScale(tagContext, layout, nameTag2DScaleRef.current, () => {
           drawAgentNameTag(tagContext, tagAgent, icon, layout, ownedAgentIdsRef.current.has(agent.id));
-          drawRoleBadge(tagContext, layout, agentRoleBadgesRef.current[agent.id]);
+          drawRoleBadges(tagContext, layout, agentRoleBadgesRef.current[agent.id]);
           drawUnreadBadge(tagContext, layout, unreadCountsRef.current[agent.id] ?? 0);
         });
       }
@@ -3713,10 +3735,15 @@ export default function ClassroomSimulation({
         }
         agentBrandsRef.current = next;
         setAgentBrands(next);
-        const badges: Record<string, string> = {};
+        const badges: Record<string, ClassroomBadge[]> = {};
         if (payload.badges && typeof payload.badges === 'object') {
-          for (const [agentId, badge] of Object.entries(payload.badges)) {
-            if (typeof badge === 'string' && badge.trim()) badges[agentId] = Array.from(badge.trim()).slice(0, 16).join('');
+          for (const [agentId, list] of Object.entries(payload.badges)) {
+            if (!Array.isArray(list)) continue;
+            const clean = list
+              .filter(isClassroomBadge)
+              .slice(0, 3)
+              .map((badge) => ({ kind: badge.kind, text: Array.from(badge.text.trim()).slice(0, 16).join('') }));
+            if (clean.length > 0) badges[agentId] = clean;
           }
         }
         agentRoleBadgesRef.current = badges;

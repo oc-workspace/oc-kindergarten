@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { notifyError, notifySuccess } from '@/components/ActionToast';
-import { AdminTierNav, TierAssignControl, getJson, groupClass, sendJson } from '@/components/AdminTierShared';
+import { TierAssignControl, getJson, groupClass, sendJson } from '@/components/AdminTierShared';
 import {
   groupLevels,
   scopeGroups,
@@ -144,8 +144,7 @@ export default function AdminBabyBoard() {
   return (
     <>
       <section className="familySection adminMemberBoard" aria-labelledby="admin-baby-title">
-        <AdminTierNav current="/admin/babies" />
-        <div className="familySectionHeading">
+          <div className="familySectionHeading">
           <div>
             <p className="eyebrow">Babies</p>
             <h1 id="admin-baby-title">宝宝管理</h1>

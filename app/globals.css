@@ -8646,21 +8646,6 @@ html[data-embedded='1'] .learnTopbarClassroom {
 }
 
 /* 后台：用户管理 / 宝宝管理 / 等级设置 */
-.adminTierNav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  align-items: center;
-  margin-bottom: 12px;
-  font-size: 14px;
-}
-
-.adminTierNav strong {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: #e8f3fb;
-}
-
 .adminTierAssign,
 .adminTierPicker {
   display: inline-flex;
@@ -8908,4 +8893,107 @@ html[data-embedded='1'] .learnTopbarClassroom {
 /* 教室页开久了的提醒，和隐私提示同一个位置、同一种样式 */
 .classroomLongSessionTip {
   border-style: solid;
+}
+
+/* 管理员页面顶部导航：返回管理后台 + 各页面切换 */
+.adminNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  margin: 4px 0 16px;
+}
+
+.adminNavBack {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid rgba(23, 50, 74, 0.18);
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(23, 50, 74, 0.08);
+  color: #17324a;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.adminNavBack:hover {
+  border-color: var(--blue, #297db6);
+  color: #145b83;
+}
+
+.adminNavTabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 4px;
+  background: rgba(41, 125, 182, 0.1);
+}
+
+.adminNavTab {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  border-radius: 999px;
+  padding: 5px 14px;
+  color: #2f5368;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.adminNavTab:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: #145b83;
+}
+
+.adminNavTab.isCurrent {
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(23, 50, 74, 0.14);
+  color: #12384d;
+  font-weight: 900;
+}
+
+/* 3D 名牌徽章：放大、加粗，按种类上色（园长紫底金边、老师苹果红、小助教暖黄） */
+.classroom3DNameTagRoles {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 6px);
+  display: inline-flex;
+  gap: 4px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.classroom3DNameTagRoles > .classroom3DNameTagRole {
+  position: static;
+  transform: none;
+  padding: 1px 8px;
+  border-width: 1.5px;
+  box-shadow: 0 3px 8px rgba(23, 50, 74, 0.3);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 18px;
+}
+
+.classroom3DNameTagRole.is-principal {
+  border-color: #f5c542;
+  background: #6b3fa0;
+  color: #fff;
+}
+
+.classroom3DNameTagRole.is-teacher {
+  border-color: #fff;
+  background: #d9472b;
+  color: #fff;
+}
+
+.classroom3DNameTagRole.is-role {
+  border-color: #d99a1e;
+  background: #ffe08a;
+  color: #6b4200;
 }

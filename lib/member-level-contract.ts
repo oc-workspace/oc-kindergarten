@@ -419,18 +419,40 @@ export function classroomBabyBadge(config: TierConfig, tier: TierView | null): s
   return tier.badge;
 }
 
+/** 教室名牌旁的徽章种类：role = 宝宝自己的分组（小助教等）；teacher / principal = 主人是老师 / 园长 */
+export const CLASSROOM_BADGE_KINDS = ['principal', 'teacher', 'role'] as const;
+export type ClassroomBadgeKind = (typeof CLASSROOM_BADGE_KINDS)[number];
+export interface ClassroomBadge {
+  kind: ClassroomBadgeKind;
+  text: string;
+}
+
+export function isClassroomBadge(value: unknown): value is ClassroomBadge {
+  if (typeof value !== 'object' || value === null) return false;
+  const badge = value as { kind?: unknown; text?: unknown };
+  return (
+    typeof badge.text === 'string' &&
+    badge.text.trim().length > 0 &&
+    (CLASSROOM_BADGE_KINDS as readonly string[]).includes(badge.kind as string)
+  );
+}
+
 /**
- * 教室名牌旁的徽章，方便知道有问题找谁：
- * 不是普通上学的宝宝显示宝宝徽章（例如「🧑‍🏫 初级小助教」）；主人是老师的宝宝显示「🍎 带班老师的宝宝」；两样都有就都显示。
+ * 教室名牌旁的徽章，方便知道有问题找谁（负责人确认）：
+ * - 主人是园长：「🏫 园长的宝宝」；主人是老师：「🍎 带班老师的宝宝」（放在最前面，最显眼）
+ * - 不是普通上学的宝宝：宝宝自己的徽章，例如「🧑‍🏫 初级小助教」
+ * 家长的普通上学宝宝没有徽章。
  */
-export function classroomNameTagBadge(config: TierConfig, baby: TierView | null, owner: TierView | null): string | null {
-  const parts: string[] = [];
-  const babyBadge = classroomBabyBadge(config, baby);
-  if (babyBadge) parts.push(babyBadge);
-  if (owner && owner.scope === 'user' && owner.groupKey === TEACHER_GROUP_KEY) {
-    parts.push(`${owner.groupIcon ? `${owner.groupIcon} ` : ''}${owner.levelLabel}的宝宝`);
+export function classroomNameTagBadges(config: TierConfig, baby: TierView | null, owner: TierView | null): ClassroomBadge[] {
+  const badges: ClassroomBadge[] = [];
+  if (owner && owner.scope === 'user') {
+    const icon = owner.groupIcon ? `${owner.groupIcon} ` : '';
+    if (owner.groupKey === PRINCIPAL_GROUP_KEY) badges.push({ kind: 'principal', text: `${icon}${owner.groupLabel}的宝宝` });
+    else if (owner.groupKey === TEACHER_GROUP_KEY) badges.push({ kind: 'teacher', text: `${icon}${owner.levelLabel}的宝宝` });
   }
-  return parts.length > 0 ? parts.join(' · ') : null;
+  const babyBadge = classroomBabyBadge(config, baby);
+  if (babyBadge) badges.push({ kind: 'role', text: babyBadge });
+  return badges;
 }
 
 // ---------- 宝宝形象开放规则（形象是宝宝的属性，按宝宝的分组和等级判断） ----------

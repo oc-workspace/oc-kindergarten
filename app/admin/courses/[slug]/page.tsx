@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 
 import AdminCourseEditor from '@/components/AdminCourseEditor';
+import AdminNav from '@/components/AdminNav';
 import { ADMIN_SESSION_COOKIE, isAdminSession } from '@/lib/admin-session';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,7 @@ export default function AdminCourseEditPage({ params }: { params: { slug: string
   return (
     <main className="familyShell adminCourseShell">
       <a className="parentBrand familyBrand" href="/">OC Kindergarten</a>
+      <AdminNav current="/admin/courses" />
       {isAdmin ? (
         <AdminCourseEditor slug={slug === 'new' ? null : slug} />
       ) : (

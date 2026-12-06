@@ -31,27 +31,6 @@ export async function getJson(url: string, fallbackError: string) {
   return body;
 }
 
-const ADMIN_TIER_PAGES = [
-  { href: '/admin/users', label: '👥 用户管理' },
-  { href: '/admin/babies', label: '🧸 宝宝管理' },
-  { href: '/admin/tiers', label: '🏷 等级设置' },
-] as const;
-
-export function AdminTierNav({ current }: { current: (typeof ADMIN_TIER_PAGES)[number]['href'] }) {
-  return (
-    <nav className="adminTierNav" aria-label="用户和宝宝管理">
-      <a href="/admin/classroom">← 管理后台</a>
-      {ADMIN_TIER_PAGES.map((page) =>
-        page.href === current ? (
-          <strong key={page.href} aria-current="page">{page.label}</strong>
-        ) : (
-          <a key={page.href} href={page.href}>{page.label}</a>
-        ),
-      )}
-    </nav>
-  );
-}
-
 /**
  * 分组 + 等级两个下拉框。停用的分组和等级不能新选，但如果正在用，仍然显示出来（标「已停用」）。
  * 换分组时自动选那个分组的默认等级。

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { notifyError, notifySuccess } from '@/components/ActionToast';
-import { AdminTierNav, getJson, sendJson } from '@/components/AdminTierShared';
+import { getJson, sendJson } from '@/components/AdminTierShared';
 import {
   TIER_SCOPES,
   TIER_SCOPE_LABELS,
@@ -339,7 +339,6 @@ export default function AdminTierBoard() {
 
   return (
     <section className="familySection adminMemberBoard" aria-labelledby="admin-tier-title">
-      <AdminTierNav current="/admin/tiers" />
       <div className="familySectionHeading">
         <div>
           <p className="eyebrow">Tiers</p>

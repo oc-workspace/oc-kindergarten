@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { notifySuccess } from '@/components/ActionToast';
-import { AdminTierNav, TierAssignControl, getJson, groupClass } from '@/components/AdminTierShared';
+import { TierAssignControl, getJson, groupClass } from '@/components/AdminTierShared';
 import {
   PRINCIPAL_GROUP_KEY,
   defaultTierRef,
@@ -48,7 +48,6 @@ export default function AdminMemberBoard() {
 
   return (
     <section className="familySection adminMemberBoard" aria-labelledby="admin-member-title">
-      <AdminTierNav current="/admin/users" />
       <div className="familySectionHeading">
         <div>
           <p className="eyebrow">Principal</p>
