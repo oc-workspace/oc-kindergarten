@@ -36,6 +36,7 @@ import AgentAppearancePicker, {
 import AgentActivityTimeline from './AgentActivityTimeline';
 import AgentMomentLibrary from './AgentMomentLibrary';
 import AgentShareSettings from './AgentShareSettings';
+import AgentOwnerVisibilityToggle from './AgentOwnerVisibilityToggle';
 import CasdoorSignInButton from './CasdoorSignInButton';
 import MyFeedbackList from './MyFeedbackList';
 import ClassroomSunlightControls from './ClassroomSunlightControls';
@@ -107,6 +108,7 @@ interface Enrollment {
   runtimeInstanceId?: string;
   nativeAgentId?: string;
   pairingExpired?: boolean;
+  ownerVisible?: boolean;
   updatedAt: string;
   agent?: EnrollmentAgent;
 }
@@ -885,6 +887,11 @@ export default function FamilyDashboard() {
                     refreshToken={activityRefreshes[enrollment.id] ?? 0}
                     onMomentChanged={() => refreshAgentMoments(enrollment.id)}
                   />
+                  <AgentOwnerVisibilityToggle
+                    enrollmentId={enrollment.id}
+                    initialOwnerVisible={enrollment.ownerVisible === true}
+                    ownerName={state.parent.displayName}
+                  />
                   <AgentShareSettings
                     enrollmentId={enrollment.id}
                     agentName={agent.displayName}
@@ -1168,6 +1175,11 @@ export default function FamilyDashboard() {
                       enrollmentId={enrollment.id}
                       agentName={enrollment.agent.displayName}
                       onMomentChanged={() => refreshAgentMoments(enrollment.id)}
+                    />
+                    <AgentOwnerVisibilityToggle
+                      enrollmentId={enrollment.id}
+                      initialOwnerVisible={enrollment.ownerVisible === true}
+                      ownerName={state.parent.displayName}
                     />
                     <AgentShareSettings
                       enrollmentId={enrollment.id}

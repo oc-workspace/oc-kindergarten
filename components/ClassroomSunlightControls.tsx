@@ -18,16 +18,20 @@ import {
   SUNLIGHT_STORAGE_KEY,
 } from '@/lib/classroom-3d-sunlight';
 import ClassroomSkinPicker from './ClassroomSkinPicker';
+import ClassroomUiAppearanceControls from './ClassroomUiAppearanceControls';
 
 interface ClassroomSunlightControlsProps {
   variant?: 'full' | 'compact' | 'drawer';
   embeddedInClassroom?: boolean;
+  /** 教室里的「界面设置」抽屉：2D 视图不显示阳光部分 */
+  showSunlight?: boolean;
   onClose?: () => void;
 }
 
 export default function ClassroomSunlightControls({
   variant = 'full',
   embeddedInClassroom = false,
+  showSunlight = true,
   onClose,
 }: ClassroomSunlightControlsProps) {
   const [config, setConfig] = useState<ClassroomSunlightConfig>(
@@ -277,8 +281,8 @@ export default function ClassroomSunlightControls({
     >
       <div className="familySectionHeading">
         <div>
-          <p className="eyebrow">3D Classroom Lighting</p>
-          <h2 id="classroom-sunlight-title">3D 教室阳光设置</h2>
+          <p className="eyebrow">{isDrawer ? 'Interface Settings' : '3D Classroom Lighting'}</p>
+          <h2 id="classroom-sunlight-title">{isDrawer ? '界面设置' : '3D 教室阳光设置'}</h2>
         </div>
         {isDrawer ? (
           <div className="sunlightDrawerActions">
@@ -290,7 +294,7 @@ export default function ClassroomSunlightControls({
                 type="button"
                 className="sunlightPopoverClose"
                 onClick={onClose}
-                aria-label="关闭 3D 教室阳光设置面板"
+                aria-label="关闭界面设置面板"
               >
                 ✕
               </button>
@@ -307,6 +311,13 @@ export default function ClassroomSunlightControls({
         )}
       </div>
 
+      {isDrawer ? <ClassroomUiAppearanceControls /> : null}
+      {isDrawer ? (
+        <h3 className="uiSettingsSectionTitle">☀ 3D 教室阳光</h3>
+      ) : null}
+      {isDrawer && !showSunlight ? (
+        <p className="uiAppearanceHint">切换到 3D 教室后，可以在这里调窗外的阳光和灯光。</p>
+      ) : (
       <div className="familySunlightCard" data-hydrated={hydrated ? 'true' : 'false'}>
         <div className="familySunlightVisual">
           <svg
@@ -560,6 +571,7 @@ export default function ClassroomSunlightControls({
           </p>
         </div>
       </div>
+      )}
     </section>
   );
 }

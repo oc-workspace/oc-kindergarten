@@ -1,0 +1,69 @@
+// 教室「界面设置」：每个用户在自己浏览器里调的界面偏好（和 3D 阳光设置一样存在本机）。
+// 目前是游戏弹窗（最近动态、宝宝档案、新手学习区等）的背景和文字透明度。
+
+export const UI_SETTINGS_STORAGE_KEY = 'oc-kindergarten:ui-settings-v1';
+export const UI_SETTINGS_EVENT = 'oc-kindergarten:ui-settings-change';
+
+export interface ClassroomUiSettings {
+  /** 弹窗背景不透明度，1 = 完全不透明 */
+  panelBackgroundAlpha: number;
+  /** 弹窗文字（内容）不透明度，1 = 完全不透明 */
+  panelTextAlpha: number;
+}
+
+export const DEFAULT_UI_SETTINGS: ClassroomUiSettings = {
+  panelBackgroundAlpha: 1,
+  panelTextAlpha: 1,
+};
+
+/** 太透明会看不清：背景最低 20%，文字最低 50% */
+export const UI_ALPHA_LIMITS = {
+  panelBackgroundAlpha: { min: 0.2, max: 1 },
+  panelTextAlpha: { min: 0.5, max: 1 },
+} as const;
+
+function clampAlpha(value: unknown, key: keyof ClassroomUiSettings): number {
+  const { min, max } = UI_ALPHA_LIMITS[key];
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_UI_SETTINGS[key];
+  return Math.round(Math.min(max, Math.max(min, value)) * 100) / 100;
+}
+
+export function sanitizeUiSettings(input: unknown): ClassroomUiSettings {
+  const record = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  return {
+    panelBackgroundAlpha: clampAlpha(record.panelBackgroundAlpha, 'panelBackgroundAlpha'),
+    panelTextAlpha: clampAlpha(record.panelTextAlpha, 'panelTextAlpha'),
+  };
+}
+
+export function loadUiSettings(): ClassroomUiSettings {
+  if (typeof window === 'undefined') return DEFAULT_UI_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(UI_SETTINGS_STORAGE_KEY);
+    return raw ? sanitizeUiSettings(JSON.parse(raw)) : DEFAULT_UI_SETTINGS;
+  } catch {
+    return DEFAULT_UI_SETTINGS;
+  }
+}
+
+/** 把设置写到页面根元素的 CSS 变量上，所有游戏弹窗立即生效。 */
+export function applyUiSettings(settings: ClassroomUiSettings): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.style.setProperty('--ui-panel-bg-alpha', String(settings.panelBackgroundAlpha));
+  root.style.setProperty('--ui-panel-text-alpha', String(settings.panelTextAlpha));
+}
+
+export function saveUiSettings(settings: ClassroomUiSettings): ClassroomUiSettings {
+  const clean = sanitizeUiSettings(settings);
+  applyUiSettings(clean);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(UI_SETTINGS_STORAGE_KEY, JSON.stringify(clean));
+    } catch {
+      // 隐私模式等存不了时，只在本次页面生效
+    }
+    window.dispatchEvent(new CustomEvent(UI_SETTINGS_EVENT, { detail: clean }));
+  }
+  return clean;
+}

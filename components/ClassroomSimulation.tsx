@@ -133,6 +133,7 @@ import {
 } from '@/lib/agent-event-contract';
 import { agentIncomingMessageNotice } from '@/lib/agent-message-presentation';
 import AgentRingMenu, { type AgentRingMenuItem } from '@/components/AgentRingMenu';
+import AgentProfilePanel from '@/components/AgentProfilePanel';
 import AgentRecentLogPanel from '@/components/AgentRecentLogPanel';
 import {
   isAgentRecentLogUnreadCandidate,
@@ -1305,6 +1306,8 @@ export default function ClassroomSimulation({
   // 点自己的宝宝弹出的环形菜单，以及宝宝的「最近动态」面板
   const [agentRingMenu, setAgentRingMenu] = useState<{ agentId: string; x: number; y: number } | null>(null);
   const [logPanelAgentId, setLogPanelAgentId] = useState<string | null>(null);
+  const [profilePanelAgentId, setProfilePanelAgentId] = useState<string | null>(null);
+  const closeAgentProfile = useCallback(() => setProfilePanelAgentId(null), []);
   const logPanelAgentIdRef = useRef<string | null>(null);
   const [logRefreshToken, setLogRefreshToken] = useState(0);
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
@@ -1622,9 +1625,7 @@ export default function ClassroomSimulation({
       viewModeRef.current = nextMode;
       roam2DKeysRef.current = { w: false, a: false, s: false, d: false };
       roam2DTouchRef.current = { moveX: 0, moveY: 0 };
-      if (nextMode !== '3d') {
-        setSunlightPanelOpen(false);
-      }
+      // 界面设置在 2D / 3D 都能用，切换视图时不再自动关闭
       if (controlTargetRef.current.kind === 'visitor') {
         roam2DRef.current.active = nextMode === '2d';
         roam2DRef.current.moving = false;
@@ -3478,8 +3479,8 @@ export default function ClassroomSimulation({
         }
       }
 
-      // 点自己的宝宝：在点的位置弹出环形菜单（最近动态 / 操控 / 宝宝档案）
-      setAgentRingMenu(clickedOwned && point ? { agentId, x: point.clientX, y: point.clientY } : null);
+      // 点宝宝：在点的位置弹出环形菜单。自己的宝宝：最近动态 / 操控 / 宝宝档案；别人的宝宝：宝宝档案
+      setAgentRingMenu(point ? { agentId, x: point.clientX, y: point.clientY } : null);
 
       // 归属名单可能过期（宝宝在页面打开后才入园）：点到「他人宝宝」时顺手刷新一次。
       if (!clickedOwned) void refreshOwnedAgentIds();
@@ -3847,7 +3848,20 @@ export default function ClassroomSimulation({
   const ringMenuAgent = agentRingMenu
     ? agentViews.find((agent) => agent.id === agentRingMenu.agentId && agent.visible) ?? null
     : null;
-  const ringMenuItems: AgentRingMenuItem[] = ringMenuAgent
+  const openAgentProfile = (agentId: string) => {
+    setAgentRingMenu(null);
+    setProfilePanelAgentId(agentId);
+  };
+  const profilePanelAgent = profilePanelAgentId
+    ? agentViews.find((agent) => agent.id === profilePanelAgentId) ?? null
+    : null;
+  const ringMenuIsOwned = ringMenuAgent ? ownedAgentIdSet.has(ringMenuAgent.id) : false;
+  const ringMenuItems: AgentRingMenuItem[] = ringMenuAgent && !ringMenuIsOwned
+    ? [
+        { id: 'profile', icon: '📋', label: '宝宝档案', onSelect: () => openAgentProfile(ringMenuAgent.id) },
+        { id: 'close', icon: '✕', label: '关闭', onSelect: () => setAgentRingMenu(null) },
+      ]
+    : ringMenuAgent
     ? [
         {
           id: 'log',
@@ -3867,7 +3881,7 @@ export default function ClassroomSimulation({
                 handleStartOwnedControl(ringMenuAgent.id);
               },
             },
-        { id: 'family', icon: '📋', label: '宝宝档案', href: '/family' },
+        { id: 'profile', icon: '📋', label: '宝宝档案', onSelect: () => openAgentProfile(ringMenuAgent.id) },
         { id: 'close', icon: '✕', label: '关闭', onSelect: () => setAgentRingMenu(null) },
       ]
     : [];
@@ -3912,18 +3926,16 @@ export default function ClassroomSimulation({
             >
               {adminPreviewOpen ? '收起教室预览' : '展开教室预览'}
             </button>
-            {viewMode === '3d' ? (
-              <button
-                type="button"
-                className={`parentEntryLink siteSunlightToggle${sunlightPanelOpen ? ' isActive' : ''}`}
-                onClick={() => {
-                  setInfoPanelOpen(false);
-                  setSunlightPanelOpen((current) => !current);
-                }}
-              >
-                ☀ 阳光设置
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className={`parentEntryLink siteSunlightToggle${sunlightPanelOpen ? ' isActive' : ''}`}
+              onClick={() => {
+                setInfoPanelOpen(false);
+                setSunlightPanelOpen((current) => !current);
+              }}
+            >
+              ⚙ 界面设置
+            </button>
             <ClassroomSkinPicker className="parentEntryLink" isAdmin={isAdmin} hideWhenReadOnly />
             <a className="parentEntryLink" href="/admin/feedback">家长反馈</a>
             <a className="parentEntryLink" href="/admin/courses">课程管理</a>
@@ -3978,21 +3990,19 @@ export default function ClassroomSimulation({
         >
           ℹ 教室说明
         </button>
-        {viewMode === '3d' ? (
-          <button
-            type="button"
-            className={`parentEntryLink siteSunlightToggle${sunlightPanelOpen ? ' isActive' : ''}`}
-            aria-expanded={sunlightPanelOpen}
-            aria-controls="classroom-sunlight-panel"
-            onClick={() => {
-              setInfoPanelOpen(false);
-              setSiteMenuOpen(false);
-              setSunlightPanelOpen((current) => !current);
-            }}
-          >
-            ☀ 3D 教室阳光设置
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className={`parentEntryLink siteSunlightToggle${sunlightPanelOpen ? ' isActive' : ''}`}
+          aria-expanded={sunlightPanelOpen}
+          aria-controls="classroom-sunlight-panel"
+          onClick={() => {
+            setInfoPanelOpen(false);
+            setSiteMenuOpen(false);
+            setSunlightPanelOpen((current) => !current);
+          }}
+        >
+          ⚙ 界面设置
+        </button>
       </nav>
       </div>
       )}
@@ -4132,9 +4142,10 @@ export default function ClassroomSimulation({
       {infoPanelOpen ? (
         <ClassroomInfoPanel onClose={() => setInfoPanelOpen(false)} />
       ) : null}
-      {viewMode === '3d' && sunlightPanelOpen ? (
+      {sunlightPanelOpen ? (
         <ClassroomSunlightControls
           variant="drawer"
+          showSunlight={viewMode === '3d'}
           onClose={() => setSunlightPanelOpen(false)}
         />
       ) : null}
@@ -4411,6 +4422,15 @@ export default function ClassroomSimulation({
               accentColor={logPanelAgent.color}
               refreshToken={logRefreshToken}
               onClose={closeAgentLog}
+            />
+          ) : null}
+          {profilePanelAgent ? (
+            <AgentProfilePanel
+              agentId={profilePanelAgent.id}
+              agentName={profilePanelAgent.name}
+              accentColor={profilePanelAgent.color}
+              brand={agentBrands[profilePanelAgent.id]}
+              onClose={closeAgentProfile}
             />
           ) : null}
           {ringMenuAgent && agentRingMenu ? (

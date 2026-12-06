@@ -86,6 +86,8 @@ export interface AgentEnrollmentView {
   pairingExpired?: boolean;
   pairedAt?: string;
   confirmedAt?: string;
+  /** 是否允许别人在教室宝宝档案里看到主人昵称 */
+  ownerVisible: boolean;
   createdAt: string;
   updatedAt: string;
   agent?: EnrolledAgentSummary;
@@ -171,6 +173,8 @@ export interface RuntimeEnrollmentPairingInput {
 export interface AgentActivationInput extends ProviderAgentDraft {
   displayName: string;
   characterVariant: AgentCharacterVariant;
+  /** 是否允许别人在教室宝宝档案里看到主人昵称；不传等于不允许 */
+  ownerVisible?: boolean;
 }
 
 export type RuntimeEnrollmentPairingParseResult =
@@ -234,7 +238,17 @@ export function parseRuntimeEnrollmentPairing(
 export function parseAgentActivation(
   input: unknown,
 ): AgentActivationParseResult {
-  const parsed = parseProviderAgentDraft(input);
+  let ownerVisible: boolean | undefined;
+  let draftInput = input;
+  if (typeof input === 'object' && input !== null && !Array.isArray(input) && 'ownerVisible' in input) {
+    const { ownerVisible: rawOwnerVisible, ...rest } = input as Record<string, unknown>;
+    if (typeof rawOwnerVisible !== 'boolean') {
+      return { ok: false, error: 'ownerVisible 必须是布尔值' };
+    }
+    ownerVisible = rawOwnerVisible;
+    draftInput = rest;
+  }
+  const parsed = parseProviderAgentDraft(draftInput);
   if (!parsed.ok) return parsed;
   if (!parsed.draft?.displayName) {
     return { ok: false, error: 'displayName 不能为空' };
@@ -248,6 +262,7 @@ export function parseAgentActivation(
       ...parsed.draft,
       displayName: parsed.draft.displayName,
       characterVariant: parsed.draft.characterVariant,
+      ...(ownerVisible === undefined ? {} : { ownerVisible }),
     },
   };
 }

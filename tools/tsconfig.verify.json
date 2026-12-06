@@ -32,6 +32,6 @@
     "./verify-classroom-skins.ts",
     "./verify-user-facing-error.ts",
     "./verify-message-visibility.ts",
-    "./verify-learning.ts", "./verify-agent-brand.ts", "./verify-agent-recent-log.ts", "./verify-course-editor.ts"
+    "./verify-learning.ts", "./verify-agent-brand.ts", "./verify-agent-recent-log.ts", "./verify-course-editor.ts", "./verify-agent-public-profile.ts"
   ]
 }

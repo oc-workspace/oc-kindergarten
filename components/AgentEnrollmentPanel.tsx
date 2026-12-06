@@ -1,5 +1,6 @@
 'use client';
 
+import AgentOwnerVisibilityField from '@/components/AgentOwnerVisibilityField';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
@@ -100,6 +101,8 @@ interface ActivationDraft {
   characterVariant: '' | CharacterVariant;
   appearancePreset: AgentAppearancePreset;
   color: string;
+  /** 是否允许别人看到主人是谁，默认不允许 */
+  ownerVisible: boolean;
 }
 
 interface RuntimeCommandFormState {
@@ -227,6 +230,7 @@ function draftForActivation(enrollment: AgentEnrollment): ActivationDraft {
     characterVariant: '',
     appearancePreset: 'classic',
     color: draft?.color ?? '#6576d8',
+    ownerVisible: false,
   };
 }
 
@@ -665,6 +669,7 @@ export default function AgentEnrollmentPanel({
               : {}),
             ...(capabilities.length ? { capabilities } : {}),
             ...(draft.color.trim() ? { color: draft.color } : {}),
+            ownerVisible: draft.ownerVisible === true,
           }),
         }),
       );
@@ -951,6 +956,11 @@ export default function AgentEnrollmentPanel({
           }
         />
         {!beginner && colorField}
+        <AgentOwnerVisibilityField
+          checked={activation.ownerVisible === true}
+          disabled={busyId !== null}
+          onChange={(ownerVisible) => updateActivation(enrollment.id, { ownerVisible })}
+        />
         <div className="agentConfirmActions">
           <button
             className="parentPrimaryAction"

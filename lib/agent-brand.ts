@@ -15,14 +15,16 @@ export const AGENT_BRAND_LABELS: Record<AgentBrand, string> = {
   mcp: '其他 AI 应用',
 };
 
+// 矢量 logo 取自 thesvg.org（MIT，商标归各品牌所有，仅用于标识宝宝是哪种 AI）；
+// thesvg 没有 Nous Research 的 Hermes，Hermes 仍用原来的图。
 export const AGENT_BRAND_ICONS: Record<AgentBrand, string> = {
-  openclaw: '/brands/openclaw-claw.svg',
+  openclaw: '/brands/openclaw.svg',
   hermes: '/brands/hermes.png',
   workbuddy: '/brands/workbuddy.svg',
-  qwen: '/brands/qwen.png',
+  qwen: '/brands/qwen.svg',
   deepseek: '/brands/deepseek.svg',
-  doubao: '/brands/doubao.png',
-  yuanbao: '/brands/yuanbao.png',
+  doubao: '/brands/doubao.svg',
+  yuanbao: '/brands/yuanbao.svg',
   mcp: '/brands/mcp.svg',
 };
 

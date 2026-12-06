@@ -1,0 +1,78 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+import {
+  DEFAULT_UI_SETTINGS,
+  UI_ALPHA_LIMITS,
+  UI_SETTINGS_EVENT,
+  UI_SETTINGS_STORAGE_KEY,
+  loadUiSettings,
+  saveUiSettings,
+  sanitizeUiSettings,
+  type ClassroomUiSettings,
+} from '@/lib/classroom-ui-settings';
+
+/** 界面设置里的「弹窗外观」：调最近动态、宝宝档案等游戏弹窗的背景和文字透明度。 */
+export default function ClassroomUiAppearanceControls() {
+  const [settings, setSettings] = useState<ClassroomUiSettings>(DEFAULT_UI_SETTINGS);
+
+  useEffect(() => {
+    setSettings(loadUiSettings());
+    const onChange = (event: Event) => setSettings(sanitizeUiSettings((event as CustomEvent).detail));
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === UI_SETTINGS_STORAGE_KEY) setSettings(saveUiSettings(loadUiSettings()));
+    };
+    window.addEventListener(UI_SETTINGS_EVENT, onChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(UI_SETTINGS_EVENT, onChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const update = (patch: Partial<ClassroomUiSettings>) => setSettings(saveUiSettings({ ...settings, ...patch }));
+  const percent = (value: number) => `${Math.round(value * 100)}%`;
+
+  return (
+    <section className="uiAppearanceControls" aria-labelledby="ui-appearance-title">
+      <h3 id="ui-appearance-title">🪟 弹窗外观</h3>
+      <p className="uiAppearanceHint">「最近动态」「宝宝档案」等教室弹窗都会用这里的设置，只保存在你这台设备的浏览器里。</p>
+      <label className="sunlightSliderField">
+        <span>
+          背景不透明度 <strong>{percent(settings.panelBackgroundAlpha)}</strong>
+        </span>
+        <input
+          type="range"
+          min={UI_ALPHA_LIMITS.panelBackgroundAlpha.min}
+          max={UI_ALPHA_LIMITS.panelBackgroundAlpha.max}
+          step={0.05}
+          value={settings.panelBackgroundAlpha}
+          onChange={(event) => update({ panelBackgroundAlpha: Number(event.target.value) })}
+        />
+      </label>
+      <label className="sunlightSliderField">
+        <span>
+          文字不透明度 <strong>{percent(settings.panelTextAlpha)}</strong>
+        </span>
+        <input
+          type="range"
+          min={UI_ALPHA_LIMITS.panelTextAlpha.min}
+          max={UI_ALPHA_LIMITS.panelTextAlpha.max}
+          step={0.05}
+          value={settings.panelTextAlpha}
+          onChange={(event) => update({ panelTextAlpha: Number(event.target.value) })}
+        />
+      </label>
+      <div className="uiAppearancePreview" aria-hidden="true">
+        <div className="uiAppearancePreviewPanel">
+          <span className="uiAppearancePreviewTitle">💬 预览</span>
+          <span className="uiAppearancePreviewText">宝宝：今天学会了做表格！</span>
+        </div>
+      </div>
+      <button type="button" className="parentTextLink" onClick={() => update(DEFAULT_UI_SETTINGS)}>
+        恢复默认（完全不透明）
+      </button>
+    </section>
+  );
+}

@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import PortalOrInline from '@/components/PortalOrInline';
+import { applyUiSettings, loadUiSettings } from '@/lib/classroom-ui-settings';
 
 type PanelMode = 'normal' | 'maximized' | 'minimized';
 
@@ -80,7 +81,8 @@ function clampRect(rect: PanelRect): PanelRect {
 
 /**
  * 教室里的「游戏面板」外框：拖标题栏移动、拖右下角调整大小、最小化成小条、放大铺满，按 Esc 或 × 关闭。
- * 新手学习区、Skill 分享区（iframe）和宝宝的「最近动态」都用它。
+ * 教室里所有游戏弹窗的公用外框：新手学习区、Skill 分享区（iframe）、宝宝的「最近动态」和「宝宝档案」都用它。
+ * 背景和文字透明度由每个用户在「界面设置」里调。
  */
 export default function ClassroomGamePanel({
   panelKey,
@@ -113,6 +115,10 @@ export default function ClassroomGamePanel({
     setRect(defaultRect(layoutRef.current));
     setMode('normal');
   }, [panelKey]);
+  // 背景、文字透明度按「界面设置」来（CSS 变量 --ui-panel-bg-alpha / --ui-panel-text-alpha）
+  useEffect(() => {
+    applyUiSettings(loadUiSettings());
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

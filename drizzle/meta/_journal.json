@@ -113,6 +113,13 @@
       "when": 1796483440939,
       "tag": "0015_agent_client_name",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796538257593,
+      "tag": "0016_agent_owner_visible",
+      "breakpoints": true
     }
   ]
 }

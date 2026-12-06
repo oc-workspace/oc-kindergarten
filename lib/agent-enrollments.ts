@@ -89,6 +89,7 @@ type EnrollmentViewRow = {
   pairingExpiresAt: Date | null;
   pairedAt: Date | null;
   confirmedAt: Date | null;
+  ownerVisible: boolean;
   createdAt: Date;
   updatedAt: Date;
   profileAgentId: string | null;
@@ -117,6 +118,7 @@ const enrollmentViewSelection = {
   pairingExpiresAt: agentEnrollments.pairingExpiresAt,
   pairedAt: agentEnrollments.pairedAt,
   confirmedAt: agentEnrollments.confirmedAt,
+  ownerVisible: agentEnrollments.ownerVisible,
   createdAt: agentEnrollments.createdAt,
   updatedAt: agentEnrollments.updatedAt,
   profileAgentId: agentProfiles.agentId,
@@ -260,6 +262,7 @@ function rowToEnrollmentView(
     ...(row.confirmedAt === null
       ? {}
       : { confirmedAt: row.confirmedAt.toISOString() }),
+    ownerVisible: row.ownerVisible,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     ...(agent === undefined ? {} : { agent }),
@@ -693,8 +696,10 @@ export async function pairRuntimeAgent(
 export async function activateAgentEnrollment(
   parentUserId: string,
   enrollmentId: string,
-  activation: AgentActivationInput,
+  activationInput: AgentActivationInput,
 ): Promise<AgentEnrollmentView> {
+  // ownerVisible 存在入园记录的独立字段里，不放进资料草稿
+  const { ownerVisible = false, ...activation } = activationInput;
   const { database } = getDatabaseClient();
   await database.transaction(async (transaction) => {
     const enrollmentRows = await transaction
@@ -832,6 +837,7 @@ export async function activateAgentEnrollment(
       .set({
         status: 'active',
         draftProfile: activation,
+        ownerVisible,
         pairingCodeHash: null,
         pairingExpiresAt: null,
         confirmedAt: now,
@@ -850,8 +856,10 @@ export async function activateAgentEnrollment(
 export async function updateAgentEnrollmentProfile(
   parentUserId: string,
   enrollmentId: string,
-  profileInput: AgentActivationInput,
+  profileWithVisibility: AgentActivationInput,
 ): Promise<AgentEnrollmentView> {
+  // ownerVisible 不传就保持原样
+  const { ownerVisible, ...profileInput } = profileWithVisibility;
   const { database } = getDatabaseClient();
   await database.transaction(async (transaction) => {
     const enrollmentRows = await transaction
@@ -913,7 +921,11 @@ export async function updateAgentEnrollmentProfile(
 
     await transaction
       .update(agentEnrollments)
-      .set({ draftProfile: profileInput, updatedAt: now })
+      .set({
+        draftProfile: profileInput,
+        ...(ownerVisible === undefined ? {} : { ownerVisible }),
+        updatedAt: now,
+      })
       .where(eq(agentEnrollments.id, enrollmentId));
     const bindingRows = await transaction
       .update(providerAgentBindings)

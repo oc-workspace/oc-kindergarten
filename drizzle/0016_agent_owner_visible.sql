@@ -1,0 +1,1 @@
+ALTER TABLE "agent_enrollments" ADD COLUMN "owner_visible" boolean DEFAULT false NOT NULL;
