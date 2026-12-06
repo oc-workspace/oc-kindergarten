@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import {
+  CHARACTER_STYLE_3D_OPTIONS,
   DEFAULT_UI_SETTINGS,
   UI_ALPHA_LIMITS,
   UI_SETTING_LIMITS,
@@ -38,7 +39,7 @@ export default function ClassroomUiAppearanceControls() {
   return (
     <section className="uiAppearanceControls" aria-labelledby="ui-appearance-title">
       <h3 id="ui-appearance-title">🪟 弹窗外观</h3>
-      <p className="uiAppearanceHint">「最近动态」「宝宝档案」等教室弹窗和下面的名牌大小，只保存在你这台设备的浏览器里，改了马上生效。</p>
+      <p className="uiAppearanceHint">「最近动态」「宝宝档案」等教室弹窗、名牌大小和 3D 宝宝风格，只保存在你这台设备的浏览器里，改了马上生效。</p>
       <label className="sunlightSliderField">
         <span>
           背景不透明度 <strong>{percent(settings.panelBackgroundAlpha)}</strong>
@@ -92,6 +93,23 @@ export default function ClassroomUiAppearanceControls() {
           onChange={(event) => update({ nameTag3DScale: Number(event.target.value) })}
         />
       </label>
+      <h3 className="uiAppearanceSubTitle">🧸 3D 宝宝风格</h3>
+      <p className="uiAppearanceHint">男孩、女孩、无性别宝宝在 3D 教室里的样子，只影响你自己看到的画面。</p>
+      <div className="uiStyleToggle" role="radiogroup" aria-label="3D 宝宝风格">
+        {CHARACTER_STYLE_3D_OPTIONS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={settings.characterStyle3D === option.value}
+            className={settings.characterStyle3D === option.value ? 'uiStyleOption uiStyleOptionActive' : 'uiStyleOption'}
+            onClick={() => update({ characterStyle3D: option.value })}
+          >
+            <strong>{option.label}</strong>
+            <span>{option.hint}</span>
+          </button>
+        ))}
+      </div>
       <div className="uiAppearancePreview" aria-hidden="true">
         <div className="uiAppearancePreviewPanel">
           <span className="uiAppearancePreviewTitle">💬 预览</span>

@@ -8575,3 +8575,33 @@ html[data-embedded='1'] .learnTopbarClassroom {
   margin: 6px 0 0;
   font-size: 13px;
 }
+
+/* 界面设置：3D 宝宝风格 */
+.uiStyleToggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.uiStyleOption {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 2px solid rgba(41, 125, 182, 0.25);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.85);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.uiStyleOption span {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.uiStyleOptionActive {
+  border-color: #297db6;
+  background: #e8f3fb;
+}

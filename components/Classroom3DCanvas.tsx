@@ -9,6 +9,12 @@ import {
   useState,
 } from 'react';
 import * as THREE from 'three';
+import {
+  UI_SETTINGS_EVENT,
+  UI_SETTINGS_STORAGE_KEY,
+  loadUiSettings,
+  type CharacterStyle3D,
+} from '@/lib/classroom-ui-settings';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -24,6 +30,9 @@ import type {
 import {
   CHARACTER_3D_COLORWAYS,
   CHARACTER_GLB_URLS,
+  SMOOTH_CHARACTER_GLB_URLS,
+  gaitArmPhase,
+  gaitHopPhase,
   CLASSROOM_3D_FURNITURE,
   CLASSROOM_3D_ROOM,
   pixelToWorld3D,
@@ -213,6 +222,8 @@ interface CharacterRigInstance {
   selectionRing: THREE.Mesh;
   contactShadow: THREE.Mesh;
   lastExpression: TerminalFaceExpression | null;
+  /** 用的是哪套模型（例如 voxel:boy / smooth:boy），界面设置换风格时据此重建 */
+  templateKey: string;
 }
 
 interface ZoneSignOverlay {
@@ -608,6 +619,7 @@ function instantiateCharacterRig(
     selectionRing,
     contactShadow,
     lastExpression: null,
+    templateKey: '',
   };
 }
 
@@ -691,6 +703,26 @@ export default function Classroom3DCanvas({
 }: Classroom3DCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [modelsLoaded, setModelsLoaded] = useState(false);
+  // 界面设置的 3D 宝宝风格；渲染循环每帧读这个 ref，变了就换模型
+  const characterStyleRef = useRef<CharacterStyle3D>('voxel');
+  useEffect(() => {
+    characterStyleRef.current = loadUiSettings().characterStyle3D;
+    const onChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ characterStyle3D?: CharacterStyle3D }>).detail;
+      if (detail?.characterStyle3D === 'smooth' || detail?.characterStyle3D === 'voxel') {
+        characterStyleRef.current = detail.characterStyle3D;
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === UI_SETTINGS_STORAGE_KEY) characterStyleRef.current = loadUiSettings().characterStyle3D;
+    };
+    window.addEventListener(UI_SETTINGS_EVENT, onChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(UI_SETTINGS_EVENT, onChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const [pixelStyle, setPixelStyle] = useState(false);
   const [roamVariant, setRoamVariant] = useState<AgentCharacterVariant>('genderless');
   const [gaitOverrides, setGaitOverrides] = useState<Record<string, MovementGait>>({});
@@ -1191,6 +1223,35 @@ export default function Classroom3DCanvas({
     const agentSlotMap = new Map<string, number>();
     let roamerRig: CharacterRigInstance | null = null;
     let roamerRigVariant: AgentCharacterVariant = roamVariantRef.current;
+    let roamerRigKey = '';
+
+    // 「界面设置」里的 3D 宝宝风格：平滑模型等用户选了才下载，下载好之前先用像素块
+    const smoothTemplates = new Map<AgentCharacterVariant, THREE.Group>();
+    let smoothRequested = false;
+    const requestSmoothTemplates = () => {
+      if (smoothRequested) return;
+      smoothRequested = true;
+      for (const [variant, url] of Object.entries(SMOOTH_CHARACTER_GLB_URLS) as [AgentCharacterVariant, string][]) {
+        loader.load(
+          url,
+          (gltf) => {
+            if (!disposed) smoothTemplates.set(variant, gltf.scene);
+          },
+          undefined,
+          () => {
+            // 平滑模型载入失败就继续用像素块
+          },
+        );
+      }
+    };
+    const templateFor = (variant: AgentCharacterVariant): { template: THREE.Group | undefined; key: string } => {
+      if (characterStyleRef.current === 'smooth' && SMOOTH_CHARACTER_GLB_URLS[variant]) {
+        requestSmoothTemplates();
+        const smooth = smoothTemplates.get(variant);
+        if (smooth) return { template: smooth, key: `smooth:${variant}` };
+      }
+      return { template: templates.get(variant), key: `voxel:${variant}` };
+    };
 
     // Real-time lighting applier driven by auto hourly solar mode or custom /family sliders
     const applySceneLighting = (lighting: ResolvedClassroomLighting) => {
@@ -1257,7 +1318,7 @@ export default function Classroom3DCanvas({
     let disposed = false;
 
     const rebuildRoamerRig = (variant: AgentCharacterVariant) => {
-      const tpl = templates.get(variant);
+      const { template: tpl, key } = templateFor(variant);
       if (!tpl) return;
       if (roamerRig) {
         scene.remove(roamerRig.root);
@@ -1283,6 +1344,8 @@ export default function Classroom3DCanvas({
         roamerRig.faceScreenMat.needsUpdate = true;
       }
       roamerRigVariant = variant;
+      roamerRig.templateKey = key;
+      roamerRigKey = key;
       scene.add(roamerRig.root);
     };
 
@@ -1549,7 +1612,7 @@ export default function Classroom3DCanvas({
       const horizSpeed = Math.hypot(sim.roamer[RM_VX], sim.roamer[RM_VZ]);
       const hopLift =
         grounded && gait === 'hop' && horizSpeed > 0.06
-          ? Math.abs(Math.sin(rwheel * 1.15)) * 0.042
+          ? Math.abs(Math.sin(gaitHopPhase(rwheel))) * 0.042
           : 0;
 
       rig.root.position.set(rx, ry + hopLift, rz);
@@ -1585,7 +1648,7 @@ export default function Classroom3DCanvas({
       if (rig.variant === 'rabbit') {
         const rStride = grounded
           ? horizSpeed > 0.06
-            ? Math.sin(rwheel * 1.15) * 0.42
+            ? Math.sin(gaitHopPhase(rwheel)) * 0.42
             : 0
           : 0.35;
         if (rig.legL) rig.legL.rotation.x = rStride;
@@ -1608,7 +1671,7 @@ export default function Classroom3DCanvas({
           rig.armL.rotation.set(-0.7, 0, 0.72);
           rig.armR.rotation.set(-0.7, 0, -0.72);
         } else {
-          const sw = horizSpeed > 0.06 ? Math.sin(rwheel * 1.2) * 0.22 : 0;
+          const sw = horizSpeed > 0.06 ? Math.sin(gaitArmPhase(rwheel)) * 0.22 : 0;
           rig.armL.rotation.set(sw, 0, 0.42);
           rig.armR.rotation.set(-sw, 0, -0.42);
         }
@@ -1633,7 +1696,10 @@ export default function Classroom3DCanvas({
       const elapsedSec = now * 0.001;
 
       // Rebuild roamer rig if user switched visitor character variant
-      if (templates.size === VARIANTS.length && roamerRigVariant !== roamVariantRef.current) {
+      if (
+        templates.size === VARIANTS.length &&
+        (roamerRigVariant !== roamVariantRef.current || roamerRigKey !== templateFor(roamVariantRef.current).key)
+      ) {
         rebuildRoamerRig(roamVariantRef.current);
       }
 
@@ -1675,10 +1741,10 @@ export default function Classroom3DCanvas({
         }
 
         // Instantiate / update 3D rig once GLBs are loaded
-        const template = templates.get(agent.character);
+        const { template, key: templateKey } = templateFor(agent.character);
         if (template) {
           let rig = agentRigs.get(agent.id);
-          if (rig && rig.variant !== agent.character) {
+          if (rig && (rig.variant !== agent.character || rig.templateKey !== templateKey)) {
             scene.remove(rig.root);
             disposeCharacterRig(rig);
             agentRigs.delete(agent.id);
@@ -1693,6 +1759,7 @@ export default function Classroom3DCanvas({
               agent.color,
               charTextures,
             );
+            rig.templateKey = templateKey;
             if (rig.rabbitFur) {
               updateRabbitFurLighting(rig.rabbitFur, resolvedLightingRef.current);
             }
@@ -1877,7 +1944,7 @@ export default function Classroom3DCanvas({
         );
         const hopLift =
           agentGait === 'hop' && agent.moving
-            ? Math.abs(Math.sin(wheelAngle * 1.15)) * 0.042
+            ? Math.abs(Math.sin(gaitHopPhase(wheelAngle))) * 0.042
             : 0;
         rig.root.position.set(ax, ay + hopLift, az);
         rig.root.rotation.set(0, yaw, 0);
@@ -1912,7 +1979,7 @@ export default function Classroom3DCanvas({
           rig.antennaPivot.rotation.x = springZ * 0.9;
         }
         if (rig.variant === 'rabbit') {
-          const stride = agent.moving ? Math.sin(wheelAngle * 1.15) * 0.42 : 0;
+          const stride = agent.moving ? Math.sin(gaitHopPhase(wheelAngle)) * 0.42 : 0;
           if (rig.legL) rig.legL.rotation.x = stride;
           if (rig.legR) rig.legR.rotation.x = -stride;
           const earIdle = Math.sin(phase * 1.15) * 0.05;
@@ -1932,7 +1999,7 @@ export default function Classroom3DCanvas({
         // Expressive arm poses per task state
         if (rig.armL && rig.armR) {
           if (agent.moving) {
-            const swing = Math.sin(wheelAngle * 1.4) * 0.25;
+            const swing = Math.sin(gaitArmPhase(wheelAngle)) * 0.25;
             rig.armL.rotation.set(swing, 0, 0.42);
             rig.armR.rotation.set(-swing, 0, -0.42);
           } else if (agent.taskState === 'writing') {
@@ -2275,7 +2342,10 @@ export default function Classroom3DCanvas({
       agentRigs.forEach((rig) => disposeCharacterRig(rig));
       agentRigs.clear();
       if (roamerRig) disposeCharacterRig(roamerRig);
-      templates.forEach((tpl) => {
+      const allTemplates: THREE.Group[] = [];
+      templates.forEach((tpl) => allTemplates.push(tpl));
+      smoothTemplates.forEach((tpl) => allTemplates.push(tpl));
+      allTemplates.forEach((tpl) => {
         tpl.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
             (obj as THREE.Mesh).geometry.dispose();
@@ -2283,6 +2353,7 @@ export default function Classroom3DCanvas({
         });
       });
       templates.clear();
+      smoothTemplates.clear();
 
       pixelPipeline.dispose();
       applySkinFnRef.current = () => {};

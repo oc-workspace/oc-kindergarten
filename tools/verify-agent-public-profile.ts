@@ -13,6 +13,12 @@ import {
   type AgentPublicProfileRow,
 } from '../lib/agent-public-profile-contract';
 import { DEFAULT_UI_SETTINGS, sanitizeUiSettings } from '../lib/classroom-ui-settings';
+import {
+  GAIT_WHEEL_RADIUS,
+  SMOOTH_CHARACTER_GLB_URLS,
+  gaitArmPhase,
+  gaitHopPhase,
+} from '../lib/classroom-3d-layout';
 
 const root = process.cwd();
 const OWNER = '11111111-1111-4111-8111-111111111111';
@@ -108,13 +114,31 @@ assert.ok(serverLib.includes('isNull(agentProfiles.archivedAt)'));
 assert.deepEqual(sanitizeUiSettings(null), DEFAULT_UI_SETTINGS);
 assert.deepEqual(
   sanitizeUiSettings({ panelBackgroundAlpha: 0, panelTextAlpha: 0.1, nameTag2DScale: 0.1, nameTag3DScale: 9 }),
-  { panelBackgroundAlpha: 0.2, panelTextAlpha: 0.5, nameTag2DScale: 0.8, nameTag3DScale: 2 },
+  { panelBackgroundAlpha: 0.2, panelTextAlpha: 0.5, nameTag2DScale: 0.8, nameTag3DScale: 2, characterStyle3D: 'voxel' },
 );
 assert.deepEqual(
   sanitizeUiSettings({ panelBackgroundAlpha: 0.634, panelTextAlpha: 3, nameTag3DScale: 1.456 }),
-  { panelBackgroundAlpha: 0.63, panelTextAlpha: 1, nameTag2DScale: 1, nameTag3DScale: 1.46 },
+  { panelBackgroundAlpha: 0.63, panelTextAlpha: 1, nameTag2DScale: 1, nameTag3DScale: 1.46, characterStyle3D: 'voxel' },
 );
 assert.deepEqual(sanitizeUiSettings({ panelBackgroundAlpha: 'x' }), DEFAULT_UI_SETTINGS);
+// 走路节奏接近现实：宝宝平时约 1.1 米/秒时，每秒跳 1.5–2.5 下，手臂每秒摆 0.8–1.5 个来回
+{
+  const wheelPerSecond = 1.1 / GAIT_WHEEL_RADIUS;
+  const hopsPerSecond = gaitHopPhase(wheelPerSecond) / Math.PI;
+  const armCyclesPerSecond = gaitArmPhase(wheelPerSecond) / (Math.PI * 2);
+  assert.ok(hopsPerSecond >= 1.5 && hopsPerSecond <= 2.5, `hops/s ${hopsPerSecond}`);
+  assert.ok(armCyclesPerSecond >= 0.8 && armCyclesPerSecond <= 1.5, `arm cycles/s ${armCyclesPerSecond}`);
+}
+// 3D 宝宝风格：默认像素块，只认 smooth / voxel
+assert.equal(DEFAULT_UI_SETTINGS.characterStyle3D, 'voxel');
+assert.equal(sanitizeUiSettings({ characterStyle3D: 'smooth' }).characterStyle3D, 'smooth');
+assert.equal(sanitizeUiSettings({ characterStyle3D: 'fancy' }).characterStyle3D, 'voxel');
+{
+  assert.deepEqual(Object.keys(SMOOTH_CHARACTER_GLB_URLS).sort(), ['boy', 'genderless', 'girl']);
+  for (const url of Object.values(SMOOTH_CHARACTER_GLB_URLS)) {
+    assert.ok(url && existsSync(`public${url}`), `平滑模型文件不存在：${url}`);
+  }
+}
 
 // 名牌 logo：文件都在，SVG 带明确宽高（2D 画布要用），不含脚本或外链。
 for (const icon of Object.values(AGENT_BRAND_ICONS)) {

@@ -1,8 +1,15 @@
 // 教室「界面设置」：每个用户在自己浏览器里调的界面偏好（和 3D 阳光设置一样存在本机）。
-// 包括：游戏弹窗（最近动态、宝宝档案、新手学习区等）的背景和文字透明度，2D / 3D 教室名牌大小。
+// 包括：游戏弹窗（最近动态、宝宝档案、新手学习区等）的背景和文字透明度，2D / 3D 教室名牌大小，3D 宝宝风格。
 
 export const UI_SETTINGS_STORAGE_KEY = 'oc-kindergarten:ui-settings-v1';
 export const UI_SETTINGS_EVENT = 'oc-kindergarten:ui-settings-change';
+
+/** 3D 教室里男孩、女孩、无性别宝宝的样子：像素块（体素）或细腻平滑（胖嘟嘟的圆润版） */
+export type CharacterStyle3D = 'voxel' | 'smooth';
+export const CHARACTER_STYLE_3D_OPTIONS: { value: CharacterStyle3D; label: string; hint: string }[] = [
+  { value: 'voxel', label: '像素块', hint: '方块拼成的像素风' },
+  { value: 'smooth', label: '细腻平滑', hint: '圆润胖嘟嘟的样子' },
+];
 
 export interface ClassroomUiSettings {
   /** 弹窗背景不透明度，1 = 完全不透明 */
@@ -13,6 +20,8 @@ export interface ClassroomUiSettings {
   nameTag2DScale: number;
   /** 3D 教室名牌缩放，1 = 原大小 */
   nameTag3DScale: number;
+  /** 3D 宝宝风格（兔子等其他形象不受影响） */
+  characterStyle3D: CharacterStyle3D;
 }
 
 export const DEFAULT_UI_SETTINGS: ClassroomUiSettings = {
@@ -20,6 +29,7 @@ export const DEFAULT_UI_SETTINGS: ClassroomUiSettings = {
   panelTextAlpha: 1,
   nameTag2DScale: 1,
   nameTag3DScale: 1,
+  characterStyle3D: 'voxel',
 };
 
 /** 太透明会看不清：背景最低 20%，文字最低 50%；名牌 80%–200% */
@@ -32,7 +42,7 @@ export const UI_SETTING_LIMITS = {
 /** 兼容旧名字 */
 export const UI_ALPHA_LIMITS = UI_SETTING_LIMITS;
 
-function clampAlpha(value: unknown, key: keyof ClassroomUiSettings): number {
+function clampAlpha(value: unknown, key: keyof typeof UI_SETTING_LIMITS): number {
   const { min, max } = UI_SETTING_LIMITS[key];
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_UI_SETTINGS[key];
   return Math.round(Math.min(max, Math.max(min, value)) * 100) / 100;
@@ -45,6 +55,7 @@ export function sanitizeUiSettings(input: unknown): ClassroomUiSettings {
     panelTextAlpha: clampAlpha(record.panelTextAlpha, 'panelTextAlpha'),
     nameTag2DScale: clampAlpha(record.nameTag2DScale, 'nameTag2DScale'),
     nameTag3DScale: clampAlpha(record.nameTag3DScale, 'nameTag3DScale'),
+    characterStyle3D: record.characterStyle3D === 'smooth' ? 'smooth' : 'voxel',
   };
 }
 

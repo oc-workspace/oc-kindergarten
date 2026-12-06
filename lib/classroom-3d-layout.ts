@@ -356,3 +356,27 @@ export const CHARACTER_GLB_URLS: Record<AgentCharacterVariant, string> = {
   genderless: '/models/characters/genderless.glb',
   rabbit: '/models/characters/rabbit.glb',
 };
+
+// 走路节奏：按走过的路程算（轮子转角 × 平均轮半径），像现实里的小朋友一样。
+// 以前直接用轮子转角，宝宝平时走路（约 1.1 米/秒）每秒跳 6 下多、手臂每秒摆近 4 个来回，太快。
+// 现在约每 0.6 米跳一下（平时走路每秒不到 2 下），手臂每走 1 米前后摆一个来回（每秒约 1 个来回）。
+export const GAIT_WHEEL_RADIUS = 0.062;
+export const GAIT_HOP_DISTANCE = 0.6;
+export const GAIT_ARM_SWING_DISTANCE = 1.0;
+
+/** 跳跃 / 兔子迈腿的相位：|sin| 每走 GAIT_HOP_DISTANCE 米完成一跳 */
+export function gaitHopPhase(wheelAngle: number): number {
+  return (wheelAngle * GAIT_WHEEL_RADIUS * Math.PI) / GAIT_HOP_DISTANCE;
+}
+
+/** 手臂前后摆的相位：sin 每走 GAIT_ARM_SWING_DISTANCE 米完成一个来回 */
+export function gaitArmPhase(wheelAngle: number): number {
+  return (wheelAngle * GAIT_WHEEL_RADIUS * Math.PI * 2) / GAIT_ARM_SWING_DISTANCE;
+}
+
+/** 「细腻平滑」风格的模型（scripts/build-smooth-characters.mjs 生成）；没有列出的形象只有一种样子 */
+export const SMOOTH_CHARACTER_GLB_URLS: Partial<Record<AgentCharacterVariant, string>> = {
+  boy: '/models/characters/smooth/boy.glb',
+  girl: '/models/characters/smooth/girl.glb',
+  genderless: '/models/characters/smooth/genderless.glb',
+};
