@@ -149,6 +149,8 @@ export interface Classroom3DAgentState {
   path: Point[];
   pathIndex: number;
   visible: boolean;
+  /** 宝宝互动时原地跳一跳，到这个时间（performance.now()）为止 */
+  emoteUntil?: number;
 }
 
 export interface Classroom3DDoorState {
@@ -160,6 +162,7 @@ export interface Classroom3DSpeechEntry {
   eventId: string;
   content: string;
   visibility: AgentMessageVisibility;
+  scopeLabel?: string;
 }
 
 interface Classroom3DCanvasProps {
@@ -1946,10 +1949,13 @@ export default function Classroom3DCanvas({
           rig.variant,
           gaitOverridesRef.current,
         );
+        const emoteNow = performance.now();
         const hopLift =
-          agentGait === 'hop' && agent.moving
-            ? Math.abs(Math.sin(gaitHopPhase(wheelAngle))) * 0.042
-            : 0;
+          agent.emoteUntil !== undefined && agent.emoteUntil > emoteNow && !agent.moving
+            ? Math.abs(Math.sin(emoteNow / 120)) * 0.07
+            : agentGait === 'hop' && agent.moving
+              ? Math.abs(Math.sin(gaitHopPhase(wheelAngle))) * 0.042
+              : 0;
         rig.root.position.set(ax, ay + hopLift, az);
         rig.root.rotation.set(0, yaw, 0);
 
@@ -2514,6 +2520,7 @@ export default function Classroom3DCanvas({
               xPercent={item.xPercent}
               yPercent={Math.max(10, item.yPercent - 9)}
               visibility={item.speech.visibility}
+              scopeLabel={item.speech.scopeLabel}
             />,
           ];
         })}

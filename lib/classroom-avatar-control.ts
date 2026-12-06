@@ -158,7 +158,7 @@ export function cycleOwnedAgentId(
 }
 
 export interface ClassroomEventReleaseCheck {
-  type: 'agent.state' | 'agent.presence' | 'agent.message';
+  type: 'agent.state' | 'agent.presence' | 'agent.message' | 'agent.interaction';
   agentId: string;
   action?: 'enter' | 'leave';
 }

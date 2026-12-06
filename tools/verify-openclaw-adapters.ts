@@ -24,6 +24,7 @@ type Fixture = Record<string, unknown> & { expected: string | string[] };
 function eventMarker(event: AgentRuntimeEvent): string {
   if (event.type === 'agent.state') return event.state;
   if (event.type === 'agent.presence') return event.action;
+  if (event.type === 'agent.interaction') return `interaction:${event.kind}`;
   return `${event.direction}:${event.content}`;
 }
 

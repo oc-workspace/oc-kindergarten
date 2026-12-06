@@ -25,6 +25,14 @@ export function isAgentEventVisibleTo(
   event: AgentRuntimeEvent,
   ownedAgentIds: ReadonlySet<string>,
 ): boolean {
+  // 宝宝互动：公开的所有人都能看到；只有双方的，只推给两只宝宝的主人
+  if (event.type === 'agent.interaction') {
+    return (
+      event.visibility === 'public' ||
+      ownedAgentIds.has(event.actorAgentId) ||
+      ownedAgentIds.has(event.targetAgentId)
+    );
+  }
   if (event.type !== 'agent.message') return true;
   if (agentMessageVisibility(event) === 'public') return true;
   return ownedAgentIds.has(event.agentId);

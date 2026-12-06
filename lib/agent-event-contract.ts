@@ -1,4 +1,10 @@
 import {
+  INTERACTION_VISIBILITIES,
+  isInteractionKind,
+  type InteractionKind,
+  type InteractionVisibility,
+} from './agent-interaction-contract';
+import {
   AGENT_TASK_STATES,
   AgentTaskState,
   CLASSROOM_ENTRANCE_ID,
@@ -82,10 +88,28 @@ export interface AgentMessageEvent extends AgentEventBase {
   visibility?: AgentMessageVisibility;
 }
 
+/**
+ * 宝宝互动（只由服务器在主人发起互动时写入，Runtime 不能上报）：
+ * role=actor 是发起的宝宝（教室按这条播放「走过去 + 两边冒气泡」），role=target 是对方宝宝的同一次互动（记进它的最近动态）。
+ */
+export interface AgentInteractionEvent extends AgentEventBase {
+  type: 'agent.interaction';
+  interactionId: string;
+  role: 'actor' | 'target';
+  kind: InteractionKind;
+  actorAgentId: string;
+  targetAgentId: string;
+  actorLine: string;
+  targetLine: string;
+  notice: string;
+  visibility: InteractionVisibility;
+}
+
 export type AgentRuntimeEvent =
   | AgentStateEvent
   | AgentPresenceEvent
-  | AgentMessageEvent;
+  | AgentMessageEvent
+  | AgentInteractionEvent;
 
 export type AgentEventParseResult =
   | { ok: true; event: AgentRuntimeEvent }
@@ -222,6 +246,28 @@ export function parseAgentRuntimeEvent(input: unknown): AgentEventParseResult {
       }
     }
     return { ok: true, event: input as unknown as AgentMessageEvent };
+  }
+
+  if (input.type === 'agent.interaction') {
+    if (!isNonEmptyString(input.interactionId)) return { ok: false, error: 'interactionId 不能为空' };
+    if (input.role !== 'actor' && input.role !== 'target') return { ok: false, error: 'interaction role 不受支持' };
+    if (!isInteractionKind(input.kind)) return { ok: false, error: 'interaction kind 不受支持' };
+    if (!isNonEmptyString(input.actorAgentId) || !isNonEmptyString(input.targetAgentId)) {
+      return { ok: false, error: 'interaction 双方不能为空' };
+    }
+    if ((input.role === 'actor' ? input.actorAgentId : input.targetAgentId) !== input.agentId) {
+      return { ok: false, error: 'interaction agentId 和 role 不一致' };
+    }
+    for (const field of ['actorLine', 'targetLine', 'notice'] as const) {
+      const value = input[field];
+      if (!isNonEmptyString(value) || Array.from(value).length > 120) {
+        return { ok: false, error: `interaction ${field} 必须是 1 到 120 个字符` };
+      }
+    }
+    if (!includesValue(INTERACTION_VISIBILITIES, input.visibility)) {
+      return { ok: false, error: 'interaction visibility 只能是 public 或 participants' };
+    }
+    return { ok: true, event: input as unknown as AgentInteractionEvent };
   }
 
   return { ok: false, error: '事件 type 不受支持' };

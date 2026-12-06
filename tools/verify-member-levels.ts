@@ -297,7 +297,7 @@ const cleanupSql = read('drizzle/0019_tier_groups_cleanup.sql');
 assert.match(cleanupSql, /DROP COLUMN IF EXISTS "member_level"/);
 assert.match(cleanupSql, /DROP COLUMN IF EXISTS "allowed_groups"/);
 const journal = JSON.parse(read('drizzle/meta/_journal.json')) as { entries: Array<{ tag: string }> };
-assert.deepEqual(journal.entries.slice(-3).map((entry) => entry.tag), ['0018_tier_groups', '0019_tier_groups_cleanup', '0020_clear_baby_role_text']);
+assert.deepEqual(journal.entries.slice(-4, -1).map((entry) => entry.tag), ['0018_tier_groups', '0019_tier_groups_cleanup', '0020_clear_baby_role_text']);
 // 「角色/职责」统一由宝宝分组决定：清掉以前的角色文字，之后也不再保存
 assert.match(read('drizzle/0020_clear_baby_role_text.sql'), /UPDATE "agent_profiles" SET "role" = NULL WHERE "role" IS NOT NULL/);
 assert.ok(!/role: input\.role/.test(read('lib/durable-agent-store.ts')));

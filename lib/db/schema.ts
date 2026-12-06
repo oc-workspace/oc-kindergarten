@@ -96,6 +96,9 @@ export const parentUsers = pgTable(
     // 用户分组（园长 / 老师 / 家长……，scope = user）和等级 id，见 member_tier_groups / member_tier_levels
     memberGroup: text('member_group').notNull().default(sql`member_tier_default_group('user')`),
     memberLevelId: uuid('member_level_id').notNull().default(sql`member_tier_default_level('user')`),
+    // 宝宝互动：这个主人的宝宝参与的互动，别人能不能看到（动画气泡默认能，以后的 AI 对话默认只有双方）
+    interactionAnimationPublic: boolean('interaction_animation_public').notNull().default(true),
+    interactionAiPublic: boolean('interaction_ai_public').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -212,6 +215,8 @@ export const agentProfiles = pgTable(
     // 以后要一个宝宝多个分组时，改成单独的关系表（agent_id, group_key, level_id）。
     babyGroup: text('baby_group').notNull().default(sql`member_tier_default_group('baby')`),
     babyLevelId: uuid('baby_level_id').notNull().default(sql`member_tier_default_level('baby')`),
+    // 宝宝互动：主人（园长，或园长开放后的老师）允许其他宝宝和它互动
+    interactionOpen: boolean('interaction_open').notNull().default(false),
   },
   (table) => [
     index('agent_profiles_owner_idx').on(table.ownerId),

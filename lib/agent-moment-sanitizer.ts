@@ -233,6 +233,9 @@ export function mapMomentCandidate(
   if (event.type === 'agent.presence') {
     return { eligible: false, reason: 'presence_not_shareable' };
   }
+  if (event.type === 'agent.interaction') {
+    return { eligible: false, reason: 'presence_not_shareable' };
+  }
   if (event.direction === 'incoming') {
     return { eligible: false, reason: 'incoming_message' };
   }

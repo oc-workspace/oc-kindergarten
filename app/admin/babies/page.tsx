@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 
 import AdminBabyBoard from '@/components/AdminBabyBoard';
+import AdminInteractionSettings from '@/components/AdminInteractionSettings';
 import AdminNav from '@/components/AdminNav';
 import { ADMIN_SESSION_COOKIE, isAdminSession } from '@/lib/admin-session';
 
@@ -13,7 +14,10 @@ export default function AdminBabyBoardPage() {
       <a className="parentBrand familyBrand" href="/">OC Kindergarten</a>
       <AdminNav current="/admin/babies" />
       {isAdmin ? (
-        <AdminBabyBoard />
+        <>
+          <AdminInteractionSettings />
+          <AdminBabyBoard />
+        </>
       ) : (
         <section className="familySection">
           <h1>宝宝管理</h1>

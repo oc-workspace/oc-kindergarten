@@ -40,6 +40,9 @@ export async function POST(request: Request) {
   if (!parsed.ok) {
     return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
   }
+  if (parsed.event.type === 'agent.interaction') {
+    return NextResponse.json({ ok: false, error: '宝宝互动只能由主人在教室里发起' }, { status: 400 });
+  }
   if (!(await hasActiveAgentProfile(parsed.event.agentId))) {
     return NextResponse.json(
       { ok: false, error: 'Agent 尚未注册' },

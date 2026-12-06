@@ -19,7 +19,7 @@ const ITEM_HALF = 34;
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
 
 /**
- * 点宝宝时弹出的环形菜单（模拟人生那种）。自己的宝宝菜单项多，别人的宝宝只有「宝宝档案」。
+ * 点宝宝时弹出的环形菜单（模拟人生那种）。自己的宝宝菜单项多；别人的宝宝有「宝宝档案」，开放了互动的还有「🤝 互动」。
  * 点外面、按 Esc，或开始用 WASD / 方向键走动时自动收起，不影响原来的操控。
  */
 export default function AgentRingMenu({

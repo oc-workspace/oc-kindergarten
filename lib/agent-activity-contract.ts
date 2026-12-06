@@ -237,6 +237,19 @@ export function mapAgentActivityRecord(
     };
   }
 
+  if (parsed.event.type === 'agent.interaction') {
+    return {
+      cursor,
+      kind: 'activity',
+      tone: 'positive',
+      title: parsed.event.role === 'actor' ? '和别的宝宝互动' : '别的宝宝来互动',
+      detail: parsed.event.notice,
+      observedAt,
+      shareable: false,
+      shareBlockedReason: '宝宝互动不用于成长瞬间',
+    };
+  }
+
   return parsed.event.action === 'enter'
     ? {
         cursor,

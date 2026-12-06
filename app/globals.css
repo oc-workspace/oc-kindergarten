@@ -8997,3 +8997,80 @@ html[data-embedded='1'] .learnTopbarClassroom {
   background: #ffe08a;
   color: #6b4200;
 }
+
+/* 家长页：🤝 宝宝互动 */
+.familyInteractionOff {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px dashed #d9a441;
+  background: #fff8e6;
+  color: #7a5200;
+  font-size: 14px;
+}
+.familyInteractionVisibility {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 2px solid #f0a35e;
+  background: linear-gradient(135deg, #fff3e3, #ffe9f0);
+  color: #5b3410;
+}
+.familyInteractionVisibilityTitle {
+  margin: 0 0 6px;
+  font-weight: 800;
+  font-size: 15px;
+}
+.familyInteractionVisibility ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.familyInteractionToggles {
+  display: grid;
+  gap: 10px;
+}
+.familyInteractionBabies {
+  margin-top: 14px;
+}
+.familyInteractionBabiesTitle {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+.familyInteractionBabies ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.familyInteractionBaby {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #d8dde6;
+  background: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+.familyInteractionBaby small {
+  color: #6b7280;
+}
+.familyInteractionBaby.is-blocked {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.familyInteractionHint {
+  margin: 6px 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+.familyInteractionError {
+  margin: 8px 0 0;
+  color: #b42318;
+  font-size: 13px;
+}

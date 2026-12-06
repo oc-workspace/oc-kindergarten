@@ -133,6 +133,12 @@ import {
 } from '@/lib/agent-event-contract';
 import { agentIncomingMessageNotice } from '@/lib/agent-message-presentation';
 import AgentRingMenu, { type AgentRingMenuItem } from '@/components/AgentRingMenu';
+import type { AgentInteractionEvent } from '@/lib/agent-event-contract';
+import {
+  INTERACTION_KINDS,
+  INTERACTION_KIND_SPECS,
+  type InteractionKind,
+} from '@/lib/agent-interaction-contract';
 import AgentProfilePanel from '@/components/AgentProfilePanel';
 import LongSessionTip from '@/components/LongSessionTip';
 import {
@@ -478,6 +484,8 @@ interface RuntimeAgent extends AgentSpec {
   targetPoint: Point | null;
   waitingForState: AgentTaskState | null;
   onArrival: (() => void) | null;
+  /** 宝宝互动时原地跳一跳，到这个时间（performance.now()）为止 */
+  emoteUntil?: number;
 }
 
 interface AgentView {
@@ -502,6 +510,21 @@ interface AgentSpeechView {
   eventId: string;
   content: string;
   visibility: AgentMessageVisibility;
+  /** 宝宝互动的气泡标签，例如「🤝 只有双方主人能看到」 */
+  scopeLabel?: string;
+}
+
+const INTERACTION_TARGET_DELAY_MS = 900;
+const INTERACTION_EMOTE_MS = 1_600;
+const INTERACTION_WALK_TIMEOUT_MS = 9_000;
+const NEIGHBOR_OFFSETS: Array<[number, number]> = [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1]];
+
+/** 让 a 面向 b（只用上下左右，互动时看起来像面对面） */
+function faceToward(a: { x: number; y: number }, b: { x: number; y: number }): Direction {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 'right' : 'left';
+  return dy >= 0 ? 'down' : 'up';
 }
 
 interface EventStatusView {
@@ -667,6 +690,14 @@ function drawAgentNameTag(
   context.fillStyle = '#17324a';
   context.fillText(label, x + (width + iconSpace) / 2, y + NAME_TAG_HEIGHT / 2 + 0.5);
   context.restore();
+}
+
+/** 宝宝互动时原地跳一跳：2D 精灵往上抬几像素 */
+function emoteLift2D(agent: { emoteUntil?: number; moving: boolean }): number {
+  if (agent.emoteUntil === undefined || agent.moving) return 0;
+  const now = performance.now();
+  if (agent.emoteUntil <= now) return 0;
+  return Math.round(Math.abs(Math.sin(now / 120)) * 7);
 }
 
 /** 按「界面设置」放大 / 缩小名牌：以名牌下方小三角的尖为中心，名牌仍然指着宝宝头顶 */
@@ -1270,6 +1301,13 @@ export default function ClassroomSimulation({
   const [agentBrands, setAgentBrands] = useState<Record<string, AgentBrand>>({});
   // 不是普通「上学」的宝宝（例如小助教）的徽章，名牌旁边显示，方便知道有问题找谁
   const agentRoleBadgesRef = useRef<Record<string, ClassroomBadge[]>>({});
+  // 宝宝互动：现在可以被互动的宝宝（功能开着 + 主人开放了），从 /api/classroom/agent-brands 读
+  const [interactiveAgentIds, setInteractiveAgentIds] = useState<ReadonlySet<string>>(() => new Set());
+  // 环形菜单的第二层：选互动种类 → 有几只自己的宝宝时再选派谁去
+  const [ringMenuMode, setRingMenuMode] = useState<
+    { kind: 'main' } | { kind: 'interact' } | { kind: 'pick-actor'; interaction: InteractionKind }
+  >({ kind: 'main' });
+  const interactionTripsRef = useRef<Map<string, number>>(new Map());
   const [agentRoleBadges, setAgentRoleBadges] = useState<Record<string, ClassroomBadge[]>>({});
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -2366,6 +2404,117 @@ export default function ClassroomSimulation({
     [applyAgentState, placeAgentImmediately, scheduleEventTimer],
   );
 
+  /**
+   * 宝宝互动（服务器推来的 role=actor 事件）：发起的宝宝先走到对方旁边，两只面对面，
+   * 发起方先冒气泡、跳一跳，过一会儿对方回应。只有双方能看到的互动，服务器本来就只推给双方主人。
+   */
+  const playInteraction = useCallback(
+    (event: AgentInteractionEvent) => {
+      const actor = agentsRef.current.find((candidate) => candidate.id === event.actorAgentId);
+      const target = agentsRef.current.find((candidate) => candidate.id === event.targetAgentId);
+      const scopeLabel = event.visibility === 'participants' ? '🤝 只有双方主人能看到' : '🤝 互动';
+      setClassroomNotice(
+        event.visibility === 'participants' ? `🤝 ${event.notice}（只有双方主人能看到）` : `🤝 ${event.notice}`,
+      );
+      const react = () => {
+        const previous = interactionTripsRef.current.get(event.actorAgentId);
+        if (previous !== undefined) window.clearTimeout(previous);
+        interactionTripsRef.current.delete(event.actorAgentId);
+        const now = performance.now();
+        if (actor?.visible) {
+          if (target?.visible) actor.direction = faceToward(actor, target);
+          actor.emoteUntil = now + INTERACTION_EMOTE_MS;
+          showAgentSpeech(actor.id, {
+            eventId: `${event.eventId}:actor`,
+            content: event.actorLine,
+            visibility: 'public',
+            scopeLabel,
+          });
+        }
+        window.setTimeout(() => {
+          const currentTarget = agentsRef.current.find((candidate) => candidate.id === event.targetAgentId);
+          if (!currentTarget?.visible) return;
+          if (actor?.visible && !currentTarget.moving) currentTarget.direction = faceToward(currentTarget, actor);
+          currentTarget.emoteUntil = performance.now() + INTERACTION_EMOTE_MS;
+          showAgentSpeech(currentTarget.id, {
+            eventId: `${event.eventId}:target`,
+            content: event.targetLine,
+            visibility: 'public',
+            scopeLabel,
+          });
+          setAgentViews(toAgentViews(agentsRef.current));
+        }, actor?.visible ? INTERACTION_TARGET_DELAY_MS : 0);
+        setAgentViews(toAgentViews(agentsRef.current));
+      };
+
+      if (!actor?.visible || !target?.visible) {
+        react();
+        return;
+      }
+      // 主人正在操控这只宝宝时，交还给 AI，让它走过去
+      if (getControlledOwnedAgentId(controlTargetRef.current) === actor.id) {
+        releaseControlInternal({});
+      }
+      const origin = snapPointToWalkable2D(actor.x, actor.y);
+      const startTile = pointToTile(origin);
+      const targetTile = pointToTile(snapPointToWalkable2D(target.x, target.y));
+      const candidates = NEIGHBOR_OFFSETS.map(([dx, dy]) => [targetTile[0] + dx, targetTile[1] + dy] as [number, number])
+        .map((tile) => ({ tile, distance: Math.hypot(tile[0] - startTile[0], tile[1] - startTile[1]) }))
+        .sort((a, b) => a.distance - b.distance);
+      let route: ReturnType<typeof findPath> = [];
+      let goal: [number, number] | null = null;
+      for (const candidate of candidates) {
+        if (candidate.tile[0] === startTile[0] && candidate.tile[1] === startTile[1]) {
+          goal = candidate.tile;
+          route = [];
+          break;
+        }
+        const found = findPath(startTile, candidate.tile);
+        if (found.length > 0) {
+          route = found;
+          goal = candidate.tile;
+          break;
+        }
+      }
+      if (!goal) {
+        react();
+        return;
+      }
+      const waypoints = route.slice(1).map(tileToAnchor);
+      actor.x = origin.x;
+      actor.y = origin.y;
+      removeAgentFromActivityWaitQueues(waitQueuesRef.current, actor.id);
+      actor.waitingForState = null;
+      actor.targetPoint = tileToAnchor(goal);
+      actor.path = waypoints;
+      actor.pathIndex = 0;
+      actor.routeLength = Math.max(0, route.length - 1);
+      actor.moving = waypoints.length > 0;
+      let done = false;
+      const arrive = () => {
+        if (done) return;
+        done = true;
+        if (actor.onArrival === arrive) actor.onArrival = null;
+        react();
+      };
+      actor.onArrival = arrive;
+      const previous = interactionTripsRef.current.get(actor.id);
+      if (previous !== undefined) window.clearTimeout(previous);
+      interactionTripsRef.current.set(actor.id, window.setTimeout(arrive, INTERACTION_WALK_TIMEOUT_MS));
+      setAgentViews(toAgentViews(agentsRef.current));
+      if (!actor.moving) arrive();
+    },
+    [releaseControlInternal, showAgentSpeech],
+  );
+
+  useEffect(
+    () => () => {
+      interactionTripsRef.current.forEach((timer) => window.clearTimeout(timer));
+      interactionTripsRef.current.clear();
+    },
+    [],
+  );
+
   const dispatchAgentEvent = useCallback(
     (input: unknown, immediate = false) => {
       const parsed = parseAgentRuntimeEvent(input);
@@ -2485,7 +2634,9 @@ export default function ClassroomSimulation({
             ? event.state
             : event.type === 'agent.presence'
               ? `${event.action}@${event.scenePointId}`
-              : event.direction,
+              : event.type === 'agent.message'
+                ? event.direction
+                : `${event.kind}:${event.role}`,
       });
       if (event.type === 'agent.state' && event.source === 'command') {
         const displayName = profilesRef.current.get(event.agentId)?.displayName;
@@ -2511,6 +2662,9 @@ export default function ClassroomSimulation({
             agentRuntimeStateNotice(displayName, event.state, taskStates),
           );
         }
+      }
+      if (event.type === 'agent.interaction' && event.role === 'actor' && !immediate) {
+        playInteraction(event);
       }
       if (event.type === 'agent.message') {
         const displayName = profilesRef.current.get(event.agentId)?.displayName;
@@ -2553,6 +2707,7 @@ export default function ClassroomSimulation({
       applyAgentState,
       applyPresenceEvent,
       placeAgentImmediately,
+      playInteraction,
       releaseControlInternal,
       showAgentSpeech,
     ],
@@ -3067,7 +3222,7 @@ export default function ClassroomSimulation({
               FRAME_SIZE.width,
               FRAME_SIZE.height,
               Math.round(agent.x - 24),
-              Math.round(agent.y - 64),
+              Math.round(agent.y - 64 - emoteLift2D(agent)),
               FRAME_SIZE.width,
               FRAME_SIZE.height,
             );
@@ -3595,6 +3750,7 @@ export default function ClassroomSimulation({
       }
 
       // 点宝宝：在点的位置弹出环形菜单。自己的宝宝：最近动态 / 操控 / 宝宝档案；别人的宝宝：宝宝档案
+      setRingMenuMode({ kind: 'main' });
       setAgentRingMenu(point ? { agentId, x: point.clientX, y: point.clientY } : null);
 
       // 归属名单可能过期（宝宝在页面打开后才入园）：点到「他人宝宝」时顺手刷新一次。
@@ -3727,8 +3883,15 @@ export default function ClassroomSimulation({
     let cancelled = false;
     void fetch('/api/classroom/agent-brands', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { brands?: Record<string, unknown>; badges?: Record<string, unknown> } | null) => {
+      .then((payload: { brands?: Record<string, unknown>; badges?: Record<string, unknown>; interactive?: unknown } | null) => {
         if (cancelled || !payload?.brands || typeof payload.brands !== 'object') return;
+        setInteractiveAgentIds(
+          new Set(
+            Array.isArray(payload.interactive)
+              ? payload.interactive.filter((id): id is string => typeof id === 'string')
+              : [],
+          ),
+        );
         const next: Record<string, AgentBrand> = {};
         for (const [agentId, brand] of Object.entries(payload.brands)) {
           if (isAgentBrand(brand)) next[agentId] = brand;
@@ -3984,8 +4147,56 @@ export default function ClassroomSimulation({
     ? agentViews.find((agent) => agent.id === profilePanelAgentId) ?? null
     : null;
   const ringMenuIsOwned = ringMenuAgent ? ownedAgentIdSet.has(ringMenuAgent.id) : false;
-  const ringMenuItems: AgentRingMenuItem[] = ringMenuAgent && !ringMenuIsOwned
+  const myVisibleBabies = agentViews.filter((agent) => agent.visible && ownedAgentIdSet.has(agent.id));
+  const canInteractWithRingAgent =
+    ringMenuAgent !== null && !ringMenuIsOwned && interactiveAgentIds.has(ringMenuAgent.id) && myVisibleBabies.length > 0;
+  const sendInteraction = (actorAgentId: string, targetAgentId: string, kind: InteractionKind) => {
+    setAgentRingMenu(null);
+    setRingMenuMode({ kind: 'main' });
+    void fetch('/api/classroom/interactions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ actorAgentId, targetAgentId, kind }),
+    })
+      .then(async (response) => {
+        const payload = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+        if (!response.ok || !payload?.ok) setClassroomNotice(`🤝 ${payload?.error ?? '互动没有成功，请稍后再试'}`);
+      })
+      .catch(() => setClassroomNotice('🤝 网络不太好，互动没有发出去'));
+  };
+  const chooseInteraction = (targetAgentId: string, kind: InteractionKind) => {
+    if (myVisibleBabies.length === 1) {
+      sendInteraction(myVisibleBabies[0].id, targetAgentId, kind);
+      return;
+    }
+    setRingMenuMode({ kind: 'pick-actor', interaction: kind });
+  };
+  const ringMenuItems: AgentRingMenuItem[] = ringMenuAgent && !ringMenuIsOwned && ringMenuMode.kind === 'interact' && canInteractWithRingAgent
     ? [
+        ...INTERACTION_KINDS.map((kind) => ({
+          id: `interact-${kind}`,
+          icon: INTERACTION_KIND_SPECS[kind].icon,
+          label: INTERACTION_KIND_SPECS[kind].label,
+          onSelect: () => chooseInteraction(ringMenuAgent.id, kind),
+        })),
+        { id: 'back', icon: '↩', label: '返回', onSelect: () => setRingMenuMode({ kind: 'main' }) },
+      ]
+    : ringMenuAgent && !ringMenuIsOwned && ringMenuMode.kind === 'pick-actor' && canInteractWithRingAgent
+    ? [
+        ...myVisibleBabies.slice(0, 6).map((baby) => ({
+          id: `actor-${baby.id}`,
+          icon: '🧒',
+          label: `派${Array.from(baby.name).slice(0, 6).join('')}`,
+          onSelect: () =>
+            ringMenuMode.kind === 'pick-actor' && sendInteraction(baby.id, ringMenuAgent.id, ringMenuMode.interaction),
+        })),
+        { id: 'back', icon: '↩', label: '返回', onSelect: () => setRingMenuMode({ kind: 'interact' }) },
+      ]
+    : ringMenuAgent && !ringMenuIsOwned
+    ? [
+        ...(canInteractWithRingAgent
+          ? [{ id: 'interact', icon: '🤝', label: '互动', onSelect: () => setRingMenuMode({ kind: 'interact' }) }]
+          : []),
         { id: 'profile', icon: '📋', label: '宝宝档案', onSelect: () => openAgentProfile(ringMenuAgent.id) },
         { id: 'close', icon: '✕', label: '关闭', onSelect: () => setAgentRingMenu(null) },
       ]
@@ -4334,6 +4545,7 @@ export default function ClassroomSimulation({
                       agentName={agent.name}
                       content={speech.content}
                       visibility={speech.visibility}
+                      scopeLabel={speech.scopeLabel}
                       accentColor={agent.color}
                       xPercent={(agent.x / WORLD_SIZE.width) * 100}
                       yPercent={((agent.y - 86) / WORLD_SIZE.height) * 100}

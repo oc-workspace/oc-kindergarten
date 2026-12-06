@@ -39,6 +39,7 @@ import AgentShareSettings from './AgentShareSettings';
 import AgentOwnerVisibilityToggle from './AgentOwnerVisibilityToggle';
 import AgentClientAppSelect from './AgentClientAppSelect';
 import BabyRoleSelect, { babyGroupChange } from './BabyRoleSelect';
+import FamilyInteractionSettings from './FamilyInteractionSettings';
 import { babyTierFor, characterLock, useMembership } from './useMembership';
 import CasdoorSignInButton from './CasdoorSignInButton';
 import MyFeedbackList from './MyFeedbackList';
@@ -1092,6 +1093,16 @@ export default function FamilyDashboard() {
           </div>
         )}
       </section>
+
+      <FamilyInteractionSettings
+        babies={groups.managed
+          .filter((item) => item.agent)
+          .map((item) => ({
+            enrollmentId: item.id,
+            displayName: item.agent!.displayName,
+            active: item.status === 'active',
+          }))}
+      />
 
       {groups.managed.length > 0 ? <AgentLearningSection /> : null}
 

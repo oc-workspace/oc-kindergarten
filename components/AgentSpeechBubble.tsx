@@ -14,6 +14,8 @@ interface AgentSpeechBubbleProps {
   yPercent: number;
   /** private：主人和自家 Agent 的对话（只有主人看得到）；public：Agent 之间的公开对话 */
   visibility?: AgentMessageVisibility;
+  /** 例如宝宝互动：「🤝 只有双方主人能看到」；不传就按 visibility 显示 */
+  scopeLabel?: string;
 }
 
 export default function AgentSpeechBubble({
@@ -23,9 +25,10 @@ export default function AgentSpeechBubble({
   xPercent,
   yPercent,
   visibility = 'private',
+  scopeLabel: scopeLabelOverride,
 }: AgentSpeechBubbleProps) {
   const isPrivate = visibility === 'private';
-  const scopeLabel = isPrivate ? PRIVATE_BUBBLE_LABEL : PUBLIC_BUBBLE_LABEL;
+  const scopeLabel = scopeLabelOverride ?? (isPrivate ? PRIVATE_BUBBLE_LABEL : PUBLIC_BUBBLE_LABEL);
   const style = {
     left: `clamp(96px, ${xPercent}%, calc(100% - 96px))`,
     top: `${Math.max(7, yPercent)}%`,
@@ -43,7 +46,7 @@ export default function AgentSpeechBubble({
       <span className="agentSpeechBubbleHeader">
         <span className="agentSpeechBubbleName">{agentName}</span>
         <span className="agentSpeechBubbleScope">
-          {isPrivate ? '🔒 ' : '📣 '}
+          {scopeLabelOverride ? '' : isPrivate ? '🔒 ' : '📣 '}
           {scopeLabel}
         </span>
       </span>

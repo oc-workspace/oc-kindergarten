@@ -131,6 +131,19 @@ export function mapAgentRecentLogRecord(record: AgentActivityRecord): AgentRecen
     };
   }
 
+  if (event.type === 'agent.interaction') {
+    return {
+      cursor,
+      at,
+      kind: 'system',
+      category: 'peer',
+      visibility: event.visibility === 'public' ? 'public' : 'private',
+      title: event.visibility === 'public' ? '和别的宝宝互动' : '和别的宝宝互动（只有双方主人能看到）',
+      text: event.notice,
+      tone: 'positive',
+    };
+  }
+
   const activity = mapAgentActivityRecord(record);
   return {
     cursor,
