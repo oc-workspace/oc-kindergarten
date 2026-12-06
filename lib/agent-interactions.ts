@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 
 import type { AgentInteractionEvent } from './agent-event-contract';
 import {
@@ -16,6 +16,7 @@ import {
   interactionVisibility,
   sanitizeInteractionSettings,
 } from './agent-interaction-contract';
+import { nextCommandSequence } from './command-sequence';
 import { getDatabaseClient } from './db/client';
 import {
   agentEnrollments,
@@ -274,18 +275,7 @@ export async function performInteraction(
     for (const role of ['actor', 'target'] as const) {
       const agentId = role === 'actor' ? actor.agentId : target.agentId;
       // 和行为指令共用 command 序号，保证同一只宝宝的事件序号一直往上走
-      const sequenceRows = await transaction.execute<{ last_sequence: string }>(sql`
-        insert into agent_event_cursors (source, agent_id, last_sequence, updated_at)
-        values ('command', ${agentId}, 1, now())
-        on conflict (source, agent_id) do update
-        set last_sequence = agent_event_cursors.last_sequence + 1,
-            updated_at = now()
-        returning last_sequence
-      `);
-      // postgres-js 返回数组；其他驱动（测试用的 PGlite）返回 { rows }
-      const sequenceList = Array.isArray(sequenceRows) ? sequenceRows : (sequenceRows as unknown as { rows: Array<{ last_sequence: string }> }).rows;
-      const sequence = Number(sequenceList[0]?.last_sequence);
-      if (!Number.isSafeInteger(sequence) || sequence < 1) throw new Error('互动无法取得有效事件序号');
+      const sequence = await nextCommandSequence(transaction, agentId);
       const event: AgentInteractionEvent = {
         ...base,
         type: 'agent.interaction',

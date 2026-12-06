@@ -134,6 +134,7 @@ import {
 import { agentIncomingMessageNotice } from '@/lib/agent-message-presentation';
 import AgentRingMenu, { type AgentRingMenuItem } from '@/components/AgentRingMenu';
 import type { AgentInteractionEvent } from '@/lib/agent-event-contract';
+import { nameKey, sameNameTagLabels } from '@/lib/name-rules';
 import {
   INTERACTION_KINDS,
   INTERACTION_KIND_SPECS,
@@ -463,6 +464,8 @@ interface AgentSpec {
   character: CharacterId;
   appearancePreset: AgentAppearancePreset;
   name: string;
+  /** 入园学号：教室里有同名宝宝时名牌显示 */
+  studentNo?: number;
   role: string;
   color: string;
   spawn: Point;
@@ -515,6 +518,9 @@ interface AgentSpeechView {
 }
 
 const INTERACTION_TARGET_DELAY_MS = 900;
+// 同名打招呼：等新来的宝宝走进门再冒气泡
+const FLAVOR_NEWCOMER_DELAY_MS = 1_500;
+const FLAVOR_RESIDENT_DELAY_MS = 2_500;
 const INTERACTION_EMOTE_MS = 1_600;
 const INTERACTION_WALK_TIMEOUT_MS = 9_000;
 const NEIGHBOR_OFFSETS: Array<[number, number]> = [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1]];
@@ -986,6 +992,7 @@ function profileToAgentSpec(profile: AgentProfile): AgentSpec {
     character: profile.characterVariant,
     appearancePreset: profile.appearancePreset,
     name: profile.displayName,
+    ...(profile.studentNo === undefined ? {} : { studentNo: profile.studentNo }),
     role: profile.role ?? 'AI agent',
     color: profile.color ?? colorFromAgentId(profile.agentId),
     spawn: PLAYER_JOIN_SPAWN,
@@ -1181,6 +1188,7 @@ function updateAgentFromProfile(agent: RuntimeAgent, profile: AgentProfile) {
   agent.character = spec.character;
   agent.appearancePreset = spec.appearancePreset;
   agent.name = spec.name;
+  agent.studentNo = spec.studentNo;
   agent.role = spec.role;
   agent.color = spec.color;
   agent.footprint = spec.footprint;
@@ -2029,8 +2037,15 @@ export default function ClassroomSimulation({
     }
 
     const stream = new EventSource('/api/agents/stream');
+    // 第一次连上时名单刚拉过（上面的 loadProfiles），推送连接还会再发一遍完整名单，不用再拉；
+    // 断线重连时才整份重拉一次，防止漏掉重连期间被移除的宝宝（轮询性能优化方案第三步）
+    let registryOpenedBefore = false;
     stream.onopen = () => {
       setRegistryStreamStatus('live');
+      if (!registryOpenedBefore) {
+        registryOpenedBefore = true;
+        return;
+      }
       void loadProfiles().catch(() => setRegistryStreamStatus('retrying'));
     };
     stream.onmessage = (message) => {
@@ -2636,7 +2651,9 @@ export default function ClassroomSimulation({
               ? `${event.action}@${event.scenePointId}`
               : event.type === 'agent.message'
                 ? event.direction
-                : `${event.kind}:${event.role}`,
+                : event.type === 'agent.interaction'
+                  ? `${event.kind}:${event.role}`
+                  : `${event.flavor}:${event.role}`,
       });
       if (event.type === 'agent.state' && event.source === 'command') {
         const displayName = profilesRef.current.get(event.agentId)?.displayName;
@@ -2665,6 +2682,22 @@ export default function ClassroomSimulation({
       }
       if (event.type === 'agent.interaction' && event.role === 'actor' && !immediate) {
         playInteraction(event);
+      }
+      // 同名宝宝碰面打招呼：不是宝宝自己说的，气泡带 ✨ 角标；新来的先说，原来在的稍后回应
+      if (event.type === 'agent.flavor' && !immediate) {
+        const flavorEvent = event;
+        window.setTimeout(
+          () => {
+            if (!agentsRef.current.find((candidate) => candidate.id === flavorEvent.agentId)?.visible) return;
+            showAgentSpeech(flavorEvent.agentId, {
+              eventId: flavorEvent.eventId,
+              content: flavorEvent.line,
+              visibility: 'public',
+              scopeLabel: '✨ 小插曲',
+            });
+          },
+          flavorEvent.role === 'newcomer' ? FLAVOR_NEWCOMER_DELAY_MS : FLAVOR_RESIDENT_DELAY_MS,
+        );
       }
       if (event.type === 'agent.message') {
         const displayName = profilesRef.current.get(event.agentId)?.displayName;
@@ -3311,11 +3344,15 @@ export default function ClassroomSimulation({
           .map((agent) => ({ agentId: agent.id, agent })),
         selectedAgentIdRef.current,
       );
+      const sameNameLabels = sameNameTagLabels(agentsRef.current);
       for (const { agent } of nameTagLayers) {
         const icon = brandImage(agentBrandsRef.current[agent.id]);
+        const tagName = sameNameLabels.get(agent.id) ?? agent.name;
         const tagAgent = agent.id === active2DPilotId
-          ? { ...agent, name: `${agent.name} · 操控中` }
-          : agent;
+          ? { ...agent, name: `${tagName} · 操控中` }
+          : tagName === agent.name
+            ? agent
+            : { ...agent, name: tagName };
         const layout = agentNameTagLayout(tagContext, tagAgent, icon);
         withNameTagScale(tagContext, layout, nameTag2DScaleRef.current, () => {
           drawAgentNameTag(tagContext, tagAgent, icon, layout, ownedAgentIdsRef.current.has(agent.id));
@@ -4774,6 +4811,10 @@ export default function ClassroomSimulation({
               agentName={profilePanelAgent.name}
               accentColor={profilePanelAgent.color}
               brand={agentBrands[profilePanelAgent.id]}
+              sameNameInClassroom={
+                agentViews.filter((agent) => agent.visible && nameKey(agent.name) === nameKey(profilePanelAgent.name)).length
+              }
+              classroomAgentIds={new Set(agentViews.filter((agent) => agent.visible).map((agent) => agent.id))}
               onClose={closeAgentProfile}
             />
           ) : null}

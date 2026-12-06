@@ -359,8 +359,13 @@ export function buildMcpServerConfigJson(options: {
   );
 }
 
-/** DeepSeek Harness（DSH）网页界面的启动命令，见 github.com/deepseek-ai/deepseek-harness README。 */
-export const DSH_START_COMMAND = 'npx @deepseek-ai/dsh web';
+/**
+ * DeepSeek Harness（DSH）网页界面的启动命令。必须带 @latest：DSH 目前只发了预发布版（rc / alpha），
+ * 不写版本时 npm 按 * 匹配，找不到任何版本（ETARGET）。官方 README 不带 @latest 的写法现在也会报错。
+ */
+export const DSH_START_COMMAND = 'npx @deepseek-ai/dsh@latest web';
+/** DSH 要求的最低 Node.js 版本（package.json engines） */
+export const DSH_MIN_NODE_VERSION = '24.9';
 
 /**
  * DeepSeek Harness 的 profile patch：用官方 MCP 管理器的「服务器行」登记 Streamable HTTP 连接，

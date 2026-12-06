@@ -20,6 +20,9 @@ export const agentProfileRevisionSequence = pgSequence(
   { startWith: 1 },
 );
 
+// 入园学号（宝宝重名与入园学号方案）：确认入园、创建宝宝档案时发，永远不变，也不回收。
+export const agentStudentNoSequence = pgSequence('agent_student_no_seq', { startWith: 1 });
+
 // 等级系统（docs/product/tier-system-plan.md）：用户（园长 / 老师 / 家长）和宝宝（上学 / 小助教）两套分组，
 // 分组名、图标、等级名和等级数量都在后台改。人和宝宝按等级 id 记，改名、调顺序不影响已有的人和宝宝。
 // 新用户 / 新宝宝的默认分组和默认等级由数据库函数 member_tier_default_group / member_tier_default_level 给出。
@@ -99,6 +102,12 @@ export const parentUsers = pgTable(
     // 宝宝互动：这个主人的宝宝参与的互动，别人能不能看到（动画气泡默认能，以后的 AI 对话默认只有双方）
     interactionAnimationPublic: boolean('interaction_animation_public').notNull().default(true),
     interactionAiPublic: boolean('interaction_ai_public').notNull().default(false),
+    // 昵称不能重名：比较用的键由数据库生成（NFKC、去首尾空格、合并空格、小写），和 lib/name-rules.ts 的 nameKey() 一致
+    displayNameKey: text('display_name_key').generatedAlwaysAs(
+      sql`lower(regexp_replace(btrim(normalize(display_name, NFKC)), '[[:space:]]+', ' ', 'g'))`,
+    ),
+    // 首次登录或迁移时昵称撞名被自动加了后缀：记下原来的名字，家长页提示去改；主人改过昵称后清空
+    displayNameAutoRenamedFrom: text('display_name_auto_renamed_from'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -108,6 +117,10 @@ export const parentUsers = pgTable(
       table.oidcSubject,
     ),
     index('parent_users_member_group_idx').on(table.memberGroup),
+    uniqueIndex('parent_users_display_name_key_uq').on(table.displayNameKey),
+    uniqueIndex('parent_users_email_lower_uq')
+      .on(sql`lower(${table.email})`)
+      .where(sql`${table.email} is not null`),
     foreignKey({
       name: 'parent_users_member_tier_fk',
       columns: [table.memberGroup, table.memberLevelId],
@@ -217,9 +230,12 @@ export const agentProfiles = pgTable(
     babyLevelId: uuid('baby_level_id').notNull().default(sql`member_tier_default_level('baby')`),
     // 宝宝互动：主人（园长，或园长开放后的老师）允许其他宝宝和它互动
     interactionOpen: boolean('interaction_open').notNull().default(false),
+    // 入园学号：显示成 #0012（lib/name-rules.ts 的 formatStudentNo）
+    studentNo: integer('student_no').notNull().default(sql`nextval('agent_student_no_seq')`),
   },
   (table) => [
     index('agent_profiles_owner_idx').on(table.ownerId),
+    uniqueIndex('agent_profiles_student_no_uq').on(table.studentNo),
     index('agent_profiles_baby_group_idx').on(table.babyGroup),
     foreignKey({
       name: 'agent_profiles_baby_tier_fk',
@@ -865,5 +881,24 @@ export const characterAccessRules = pgTable(
       columns: [table.groupKey, table.minLevelId],
       foreignColumns: [memberTierLevels.groupKey, memberTierLevels.id],
     }),
+  ],
+);
+
+// 同名宝宝碰面打招呼的限频：同一对宝宝（agent_a < agent_b）每天最多一次；教室每分钟上限按 created_at 统计
+export const agentFlavorGreetings = pgTable(
+  'agent_flavor_greetings',
+  {
+    agentA: text('agent_a')
+      .notNull()
+      .references(() => agentProfiles.agentId, { onDelete: 'cascade' }),
+    agentB: text('agent_b')
+      .notNull()
+      .references(() => agentProfiles.agentId, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('agent_flavor_greetings_pair_day_uq').on(table.agentA, table.agentB, table.day),
+    index('agent_flavor_greetings_created_idx').on(table.createdAt),
   ],
 );

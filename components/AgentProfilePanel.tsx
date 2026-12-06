@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { formatStudentNo } from '@/lib/name-rules';
+
 import ClassroomGamePanel, { type GamePanelLayout } from '@/components/ClassroomGamePanel';
 import { AGENT_BRAND_ICONS, AGENT_BRAND_LABELS, type AgentBrand } from '@/lib/agent-brand';
 import {
@@ -18,6 +20,9 @@ const PROFILE_PANEL_LAYOUT: GamePanelLayout = {
   align: 'right',
 };
 
+/** 同名小伙伴列表里的形象小头像 */
+const PEER_AVATARS: Record<string, string> = { boy: '👦', girl: '👧', genderless: '🧒', rabbit: '🐰' };
+
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
 }
@@ -28,15 +33,22 @@ export default function AgentProfilePanel({
   agentName,
   accentColor,
   brand,
+  sameNameInClassroom = 1,
+  classroomAgentIds,
   onClose,
 }: {
   agentId: string;
   agentName: string;
   accentColor: string;
   brand?: AgentBrand;
+  /** 教室里此刻和它同名的宝宝数（包括它自己） */
+  sameNameInClassroom?: number;
+  /** 此刻在教室里的宝宝，同名小伙伴列表用来标「在教室」 */
+  classroomAgentIds?: ReadonlySet<string>;
   onClose: () => void;
 }) {
   const [profile, setProfile] = useState<AgentPublicProfile | null>(null);
+  const [peersOpen, setPeersOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -78,6 +90,11 @@ export default function AgentProfilePanel({
           </span>
           <div>
             <h3>{profile?.displayName ?? agentName}</h3>
+            {profile?.studentNo ? (
+              <p className="agentProfileStudentNo">
+                学号 {formatStudentNo(profile.studentNo)} · 入园第 {daysSinceEnrolled(profile.enrolledAt)} 天
+              </p>
+            ) : null}
             {brand ? <p>用 {AGENT_BRAND_LABELS[brand]} 接入</p> : null}
           </div>
         </div>
@@ -85,6 +102,36 @@ export default function AgentProfilePanel({
         {!profile && !error ? <p className="agentProfileLoading">正在翻档案…</p> : null}
         {profile ? (
           <>
+            {sameNameInClassroom > 1 ? (
+              <p className="agentProfileSameNameNow">👯 教室里现在有 {sameNameInClassroom} 个「{profile.displayName}」</p>
+            ) : null}
+            {profile.sameNamePeers.length > 0 ? (
+              <div className="agentProfileSameName">
+                <button
+                  type="button"
+                  className="agentProfileSameNameBadge"
+                  aria-expanded={peersOpen}
+                  onClick={() => setPeersOpen((current) => !current)}
+                >
+                  👯 同名小伙伴 ×{profile.sameNamePeers.length} {peersOpen ? '▴' : '▾'}
+                </button>
+                {peersOpen ? (
+                  <ul className="agentProfileSameNameList">
+                    {profile.sameNamePeers.map((peer) => (
+                      <li key={peer.agentId}>
+                        <span className="agentProfileSameNameAvatar" aria-hidden="true">
+                          {PEER_AVATARS[peer.characterVariant] ?? '🧸'}
+                        </span>
+                        <strong>{formatStudentNo(peer.studentNo)}</strong>
+                        <span>{formatDate(peer.enrolledAt)} 入园</span>
+                        <span>主人：{peer.owner.visible ? peer.owner.name : `🎭 ${OWNER_MYSTERY_NAME}`}</span>
+                        {classroomAgentIds?.has(peer.agentId) ? <em>在教室</em> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
             <dl className="agentProfileFacts">
               <div>
                 <dt>🎒 入园日期</dt>

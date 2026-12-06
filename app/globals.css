@@ -9074,3 +9074,111 @@ html[data-embedded='1'] .learnTopbarClassroom {
   color: #b42318;
   font-size: 13px;
 }
+
+/* 站点标题前的兔子 logo（public/brand/logo.svg，透明背景，来自 assets/design/branding/gitee-logo/v2） */
+.parentBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.parentBrand::before {
+  content: "";
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+  background: url("/brand/logo.svg") center / contain no-repeat;
+}
+
+/* 入园进度灯：手动刷新 */
+.agentReadinessRefresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+/* 宝宝档案：学号、同名小伙伴 */
+.agentProfileStudentNo {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+.agentProfileSameNameNow {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #7c3aed;
+}
+.agentProfileSameName {
+  margin: 0 0 10px;
+}
+.agentProfileSameNameBadge {
+  border: 1px solid #c4b5fd;
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.agentProfileSameNameList {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.agentProfileSameNameList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(124, 58, 237, 0.06);
+}
+.agentProfileSameNameList em {
+  font-style: normal;
+  color: #15803d;
+  font-weight: 700;
+}
+
+/* 家长页：昵称自动改名提示、实时检查、学号 */
+.familyRenamedNotice {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff8e6;
+  border: 1px solid #f0c36d;
+  color: #7a5200;
+  font-size: 14px;
+}
+.displayNameCheckHint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.displayNameCheckHint.is-ok {
+  color: #15803d;
+}
+.displayNameCheckHint.is-bad {
+  color: #b42318;
+}
+.familyStudentNo {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+.adminStudentNo {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}

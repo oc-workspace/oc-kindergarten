@@ -40,6 +40,7 @@ import AgentAppearancePicker, {
 import { notifyError, notifySuccess, notifyWarning } from '@/components/ActionToast';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { PRIVATE_BUBBLE_TIP } from '@/lib/agent-message-visibility';
+import { enrollmentPollDelayMs, enrollmentsToWatch } from '@/lib/enrollment-polling';
 
 type CharacterVariant = AgentCharacterVariant;
 type CliProvider = 'hermes' | 'openclaw';
@@ -346,23 +347,54 @@ export default function AgentEnrollmentPanel({
     void loadEnrollments();
   }, [loadEnrollments]);
 
-  const shouldPollEnrollments = useMemo(
-    () =>
-      enrollments.some(
-        (item) =>
-          item.status === 'awaiting_pairing' ||
-          (item.provider === 'mcp' &&
-            item.status === 'pending_parent_confirmation') ||
-          (item.status === 'active' && !item.readiness?.liveEventReceived),
-      ),
+  // 轮询只盯正在办的申请（见 lib/enrollment-polling.ts）：越等越慢，切到别的标签页就暂停，15 分钟后停下改成手动刷新
+  const watchKey = useMemo(
+    () => enrollmentsToWatch(enrollments, Date.now()).join('|'),
     [enrollments],
   );
+  const [pollStopped, setPollStopped] = useState(false);
+  const [pollRound, setPollRound] = useState(0);
 
   useEffect(() => {
-    if (!shouldPollEnrollments) return;
-    const timer = window.setInterval(() => void loadEnrollments(true), 4000);
-    return () => window.clearInterval(timer);
-  }, [loadEnrollments, shouldPollEnrollments]);
+    if (!watchKey) {
+      setPollStopped(false);
+      return;
+    }
+    setPollStopped(false);
+    const startedAt = Date.now();
+    let timer: number | null = null;
+    let cancelled = false;
+    const schedule = () => {
+      if (cancelled) return;
+      const delay = enrollmentPollDelayMs(Date.now() - startedAt);
+      if (delay === null) {
+        setPollStopped(true);
+        return;
+      }
+      timer = window.setTimeout(() => {
+        timer = null;
+        if (document.visibilityState === 'hidden') return; // 回到页面时再继续
+        void loadEnrollments(true).finally(schedule);
+      }, delay);
+    };
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || cancelled || timer !== null) return;
+      void loadEnrollments(true).finally(schedule);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    schedule();
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [loadEnrollments, watchKey, pollRound]);
+
+  const refreshEnrollmentStatus = () => {
+    setPollStopped(false);
+    setPollRound((current) => current + 1);
+    void loadEnrollments(true);
+  };
 
   /** 成功提示：写进页面提示区，同时在屏幕底部弹出，避免看不到。 */
   const announce = (message: string) => {
@@ -774,6 +806,14 @@ export default function AgentEnrollmentPanel({
           ))}
         </ol>
         <p className="agentReadinessNext">{readiness.nextStep}</p>
+        {steps.some((step) => !step.done) ? (
+          <p className="agentReadinessRefresh">
+            {pollStopped ? <span>已经等了一阵子，自动刷新先停了。</span> : null}
+            <button type="button" className="parentSecondaryAction" onClick={refreshEnrollmentStatus}>
+              🔄 刷新状态
+            </button>
+          </p>
+        ) : null}
         <p className="agentHelpTip">
           💡 {STUCK_REFRESH_TIP}{' '}
           <FeedbackButton

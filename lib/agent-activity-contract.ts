@@ -237,6 +237,19 @@ export function mapAgentActivityRecord(
     };
   }
 
+  if (parsed.event.type === 'agent.flavor') {
+    return {
+      cursor,
+      kind: 'activity',
+      tone: 'neutral',
+      title: '✨ 小插曲',
+      detail: parsed.event.note,
+      observedAt,
+      shareable: false,
+      shareBlockedReason: '系统趣味事件不用于成长瞬间',
+    };
+  }
+
   if (parsed.event.type === 'agent.interaction') {
     return {
       cursor,

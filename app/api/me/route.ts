@@ -6,9 +6,11 @@ import {
 } from '@/lib/beta-participation';
 import { getMembership } from '@/lib/member-levels';
 import { updateParentOnboarding } from '@/lib/parent-onboarding';
-import { parseParentProfilePatch } from '@/lib/parent-profile-contract';
+import { type ParentProfilePatch, parseParentProfilePatch } from '@/lib/parent-profile-contract';
 import { authenticatedParentUserId } from '@/lib/parent-session';
 import {
+  DisplayNameTakenError,
+  displayNameProblem,
   getParentUserById,
   updateParentUserProfile,
 } from '@/lib/parent-users';
@@ -72,6 +74,32 @@ export async function PATCH(request: Request) {
       { status: 400 },
     );
   }
+  // 昵称不能重名、不能用保留词（宝宝重名与入园学号方案 1.2）
+  if (parsed.patch.displayName !== undefined) {
+    const problem = await displayNameProblem(parsed.patch.displayName, parentUserId);
+    if (problem) {
+      return NextResponse.json(
+        { ok: false, error: problem, code: 'display_name_unavailable' },
+        { status: problem.includes('已经有人用了') ? 409 : 400 },
+      );
+    }
+  }
+  try {
+    return await applyProfilePatch(parentUserId, parsed.patch, betaParsed);
+  } catch (error) {
+    if (error instanceof DisplayNameTakenError) {
+      return NextResponse.json({ ok: false, error: error.message, code: 'display_name_unavailable' }, { status: 409 });
+    }
+    throw error;
+  }
+}
+
+async function applyProfilePatch(
+  parentUserId: string,
+  patch: ParentProfilePatch,
+  betaParsed: ReturnType<typeof parseBetaParticipationInput> | null,
+) {
+  const parsed = { patch };
   const onboardingResult = betaParsed?.ok
     ? await updateParentOnboarding(
         parentUserId,

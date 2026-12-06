@@ -25,6 +25,7 @@ function eventMarker(event: AgentRuntimeEvent): string {
   if (event.type === 'agent.state') return event.state;
   if (event.type === 'agent.presence') return event.action;
   if (event.type === 'agent.interaction') return `interaction:${event.kind}`;
+  if (event.type === 'agent.flavor') return `flavor:${event.flavor}`;
   return `${event.direction}:${event.content}`;
 }
 

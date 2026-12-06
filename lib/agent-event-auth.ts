@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm';
 
 import type { AgentEnrollmentStatus } from './agent-enrollment-contract';
 import { getDatabaseClient } from './db/client';
@@ -10,6 +10,13 @@ import {
 } from './db/schema';
 import type { McpCallerContext } from './mcp-bridge-v1';
 import { hashRuntimeCredentialToken } from './runtime-credential-contract';
+
+/**
+ * 「最后使用时间」限频（轮询性能优化方案 3.2）：距离上次写入不到 60 秒就不写。
+ * 入园进度灯 ② 只看「用过没有」（last_used_at 不为空），不受影响；AI 越活跃，省下的写库越多。
+ */
+export const LAST_USED_WRITE_INTERVAL_SECONDS = 60;
+const staleSince = sql.raw(`now() - interval '${LAST_USED_WRITE_INTERVAL_SECONDS} seconds'`);
 import type {
   ProviderBindingStatus,
   RuntimeIdentity,
@@ -109,7 +116,12 @@ export async function authorizeRuntimeCredentialRequest(
       lastUsedAt: now,
       updatedAt: now,
     })
-    .where(eq(runtimeCredentials.id, credential.id));
+    .where(
+      and(
+        eq(runtimeCredentials.id, credential.id),
+        or(isNull(runtimeCredentials.lastUsedAt), lt(runtimeCredentials.lastUsedAt, staleSince)),
+      ),
+    );
   return true;
 }
 
@@ -179,14 +191,24 @@ export async function resolveMcpCredential(
         lastUsedAt: now,
         updatedAt: now,
       })
-      .where(eq(runtimeCredentials.id, row.credentialId)),
+      .where(
+        and(
+          eq(runtimeCredentials.id, row.credentialId),
+          or(isNull(runtimeCredentials.lastUsedAt), lt(runtimeCredentials.lastUsedAt, staleSince)),
+        ),
+      ),
     database
       .update(providerAgentBindings)
       .set({
         lastSeenAt: now,
         updatedAt: now,
       })
-      .where(eq(providerAgentBindings.id, row.bindingId)),
+      .where(
+        and(
+          eq(providerAgentBindings.id, row.bindingId),
+          lt(providerAgentBindings.lastSeenAt, staleSince),
+        ),
+      ),
   ]);
 
   return {

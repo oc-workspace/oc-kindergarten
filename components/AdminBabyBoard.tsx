@@ -1,5 +1,6 @@
 'use client';
 
+import { formatStudentNo } from '@/lib/name-rules';
 import { useCallback, useEffect, useState } from 'react';
 
 import { notifyError, notifySuccess } from '@/components/ActionToast';
@@ -14,6 +15,7 @@ import {
 
 interface AdminBaby {
   agentId: string;
+  studentNo: number;
   displayName: string;
   characterVariant: string;
   owner: { id: string; displayName: string; email: string | null } | null;
@@ -175,7 +177,7 @@ export default function AdminBabyBoard() {
             void loadBabies(query);
           }}
         >
-          <input value={query} placeholder="按宝宝名、agentId、家长昵称或邮箱搜索" onChange={(event) => setQuery(event.target.value)} />
+          <input value={query} placeholder="按宝宝名、学号、agentId、家长昵称或邮箱搜索" onChange={(event) => setQuery(event.target.value)} />
           <button type="submit" className="parentSecondaryAction">搜索</button>
         </form>
         {error ? <p className="feedbackError">{error}</p> : null}
@@ -186,6 +188,7 @@ export default function AdminBabyBoard() {
             <table className="adminMemberTable">
               <thead>
                 <tr>
+                  <th>学号</th>
                   <th>宝宝</th>
                   <th>家长</th>
                   <th>分组 / 等级</th>
@@ -196,6 +199,7 @@ export default function AdminBabyBoard() {
               <tbody>
                 {babies.map((baby) => (
                   <tr key={`${baby.agentId}:${baby.tier?.levelId ?? ''}`} className={groupClass(config, baby.tier?.groupKey)}>
+                    <td className="adminStudentNo">{formatStudentNo(baby.studentNo)}</td>
                     <td>
                       <strong>{baby.displayName}</strong>
                       <small>

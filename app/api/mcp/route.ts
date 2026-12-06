@@ -58,6 +58,7 @@ async function listPublicClassroomPeers(
     return {
       agentId: profile.agentId,
       displayName: profile.displayName,
+      ...(profile.studentNo === undefined ? {} : { studentNo: profile.studentNo }),
       ...(roleBadges[profile.agentId] ? { role: roleBadges[profile.agentId] } : {}),
       state,
       location: STATE_CONFIG[state].location,

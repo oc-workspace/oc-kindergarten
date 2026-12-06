@@ -39,7 +39,9 @@ import AgentShareSettings from './AgentShareSettings';
 import AgentOwnerVisibilityToggle from './AgentOwnerVisibilityToggle';
 import AgentClientAppSelect from './AgentClientAppSelect';
 import BabyRoleSelect, { babyGroupChange } from './BabyRoleSelect';
+import DisplayNameCheckHint from './DisplayNameCheckHint';
 import FamilyInteractionSettings from './FamilyInteractionSettings';
+import { formatStudentNo } from '@/lib/name-rules';
 import { babyTierFor, characterLock, useMembership } from './useMembership';
 import CasdoorSignInButton from './CasdoorSignInButton';
 import MyFeedbackList from './MyFeedbackList';
@@ -72,6 +74,8 @@ interface ParentProfile {
   id: string;
   email?: string;
   displayName: string;
+  /** 昵称撞名被自动改过时，原来的名字 */
+  autoRenamedFrom?: string;
   avatarUrl?: string;
   timezone?: string;
   language?: string;
@@ -87,6 +91,8 @@ interface ParentProfileDraft {
 interface EnrollmentAgent {
   agentId: string;
   displayName: string;
+  /** 入园学号 */
+  studentNo?: number;
   characterVariant: CharacterVariant;
   appearancePreset?: AgentAppearancePreset;
   role?: string;
@@ -615,6 +621,11 @@ export default function FamilyDashboard() {
         <div>
           <p className="eyebrow">Family</p>
           <h1>{state.parent.displayName}的宝宝团</h1>
+          {state.parent.autoRenamedFrom ? (
+            <p className="familyRenamedNotice" role="status">
+              你的昵称「{state.parent.autoRenamedFrom}」已经有人用了，被自动改成了「{state.parent.displayName}」。可以在下面「编辑主人资料」里改一个喜欢的。
+            </p>
+          ) : null}
           {membership ? (
             membership.member ? (
               <p className={`memberBadge is-${membership.member.groupKey}`} title="你的身份">
@@ -708,6 +719,7 @@ export default function FamilyDashboard() {
                     updateParentProfileDraft({ displayName: event.target.value })
                   }
                 />
+                <DisplayNameCheckHint name={parentProfileDraft.displayName} currentName={state.parent.displayName} />
               </label>
               <label>
                 <span>邮箱（由 Casdoor 提供）</span>
@@ -850,6 +862,9 @@ export default function FamilyDashboard() {
                     <div>
                       <div className="familyAgentNameRow">
                         <h3>{agent.displayName}</h3>
+                        {agent.studentNo ? (
+                          <span className="familyStudentNo" title="入园学号，永远不变">{formatStudentNo(agent.studentNo)}</span>
+                        ) : null}
                         <span className={`agentEnrollmentBadge status-${enrollment.status}`}>
                           {STATUS_LABELS[enrollment.status]}
                         </span>

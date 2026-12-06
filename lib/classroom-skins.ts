@@ -220,6 +220,8 @@ export async function saveSkinPreference(
 }
 
 function refreshIfStale(): void {
+  // 标签页在后台时不请求；切回来时 onVisibilityChange 会刷新一次
+  if (document.visibilityState === 'hidden') return;
   if (Date.now() - lastFetchedAt >= SKIN_REFRESH_INTERVAL_MS) {
     void refreshSkinPreferenceFromServer();
   }

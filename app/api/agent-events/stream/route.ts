@@ -19,7 +19,8 @@ export const runtime = 'nodejs';
 
 const encoder = new TextEncoder();
 /** 观众的「自家宝宝」名单多久刷新一次（新入园的宝宝最多晚这么久才收到私密气泡）。 */
-const OWNED_AGENTS_REFRESH_MS = 15000;
+// 「他有哪些宝宝」跟着心跳刷新；轮询性能优化方案第三步：从 15 秒放宽到 60 秒
+const OWNED_AGENTS_REFRESH_MS = 60_000;
 
 function parseCursor(request: Request): number | null {
   const raw = request.headers.get('last-event-id')?.trim();

@@ -36,6 +36,8 @@ export interface AgentProfile extends Omit<AgentProfileInput, 'appearancePreset'
   appearancePreset: AgentAppearancePreset;
   revision: number;
   updatedAt: string;
+  /** 入园学号（服务器发，永远不变）；名牌同名时显示 */
+  studentNo?: number;
 }
 
 export type AgentProfileParseResult =
@@ -166,6 +168,9 @@ export function parseAgentProfile(input: unknown): StoredAgentProfileParseResult
         parsed.profile.appearancePreset ?? DEFAULT_AGENT_APPEARANCE_PRESET,
       revision: Number(input.revision),
       updatedAt: input.updatedAt,
+      ...(Number.isSafeInteger(input.studentNo) && Number(input.studentNo) > 0
+        ? { studentNo: Number(input.studentNo) }
+        : {}),
     },
   };
 }

@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 
+import { maybeGreetSameNamePeer } from './same-name-greetings';
 import {
   AGENT_REGISTRY_SCHEMA_VERSION,
   DEFAULT_AGENT_APPEARANCE_PRESET,
@@ -51,6 +52,7 @@ function rowToProfile(row: AgentProfileRow): AgentProfile {
     ...(row.color === null ? {} : { color: row.color }),
     revision: row.revision,
     updatedAt: toIsoString(row.updatedAt),
+    studentNo: row.studentNo,
   };
 }
 
@@ -449,6 +451,10 @@ export async function storeAgentEvent(
         aggregateId: event.agentId,
         payload: durableEvent,
       });
+      // 同名宝宝碰面打招呼：进教室时，教室里已经有同名宝宝就生成两条趣味事件（同一个事务、一起进 outbox）
+      if (event.type === 'agent.presence' && event.action === 'enter') {
+        await maybeGreetSameNamePeer(transaction, event.agentId);
+      }
       return durableEvent;
     });
     return { accepted: true, stored };

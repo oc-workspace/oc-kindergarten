@@ -131,6 +131,20 @@ export function mapAgentRecentLogRecord(record: AgentActivityRecord): AgentRecen
     };
   }
 
+  if (event.type === 'agent.flavor') {
+    // 灰色系统行，不算宝宝自己说的话
+    return {
+      cursor,
+      at,
+      kind: 'system',
+      category: 'activity',
+      visibility: null,
+      title: '✨ 小插曲',
+      text: `✨ ${event.note}`,
+      tone: 'neutral',
+    };
+  }
+
   if (event.type === 'agent.interaction') {
     return {
       cursor,

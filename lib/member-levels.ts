@@ -348,6 +348,7 @@ export async function setUserTier(parentUserId: string, ref: TierRef): Promise<T
 export interface AdminBabyItem {
   agentId: string;
   displayName: string;
+  studentNo: number;
   characterVariant: string;
   owner: { id: string; displayName: string; email: string | null } | null;
   enrolledAt: string;
@@ -358,12 +359,16 @@ export async function listAdminBabies(query: string | null): Promise<AdminBabyIt
   const { database } = getDatabaseClient();
   const keyword = query?.trim().slice(0, 80);
   const like = keyword ? `%${keyword}%` : null;
+  // 按学号搜索：「#12」「0012」「12」都行
+  const studentNoMatch = keyword?.match(/^#?0*(\d{1,9})$/);
+  const studentNo = studentNoMatch ? Number(studentNoMatch[1]) : null;
   const [config, rows] = await Promise.all([
     loadTierConfig(),
     database
       .select({
         agentId: agentProfiles.agentId,
         displayName: agentProfiles.displayName,
+        studentNo: agentProfiles.studentNo,
         characterVariant: agentProfiles.characterVariant,
         groupKey: agentProfiles.babyGroup,
         levelId: agentProfiles.babyLevelId,
@@ -385,6 +390,7 @@ export async function listAdminBabies(query: string | null): Promise<AdminBabyIt
                 ilike(agentProfiles.agentId, like),
                 ilike(parentUsers.displayName, like),
                 ilike(parentUsers.email, like),
+                ...(studentNo !== null ? [eq(agentProfiles.studentNo, studentNo)] : []),
               )
             : undefined,
         ),
@@ -396,6 +402,7 @@ export async function listAdminBabies(query: string | null): Promise<AdminBabyIt
   return rows.map((row) => ({
     agentId: row.agentId,
     displayName: row.displayName,
+    studentNo: row.studentNo,
     characterVariant: row.characterVariant,
     owner: row.ownerId ? { id: row.ownerId, displayName: row.ownerName ?? '', email: row.ownerEmail } : null,
     enrolledAt: (row.confirmedAt ?? row.createdAt).toISOString(),

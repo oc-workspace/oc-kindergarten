@@ -21,6 +21,7 @@ import {
   AGENT_REGISTRY_SCHEMA_VERSION,
   DEFAULT_AGENT_APPEARANCE_PRESET,
 } from './agent-registry-contract';
+import { checkBabyName, ownerBabyNameKeys } from './baby-names';
 import { getDatabaseClient } from './db/client';
 import {
   agentEnrollments,
@@ -60,7 +61,9 @@ export type AgentEnrollmentErrorCode =
   | 'pairing_code_invalid'
   | 'pairing_code_expired'
   | 'native_agent_claimed'
-  | 'too_many_open_enrollments';
+  | 'too_many_open_enrollments'
+  | 'name_taken'
+  | 'name_reserved';
 
 export class AgentEnrollmentError extends Error {
   constructor(
@@ -76,6 +79,7 @@ export function agentEnrollmentErrorStatus(error: AgentEnrollmentError): number 
     return 404;
   }
   if (error.code === 'pairing_code_expired') return 410;
+  if (error.code === 'name_reserved') return 400;
   return 409;
 }
 
@@ -95,6 +99,7 @@ type EnrollmentViewRow = {
   updatedAt: Date;
   profileAgentId: string | null;
   profileDisplayName: string | null;
+  profileStudentNo: number | null;
   profileCharacterVariant: string | null;
   profileAppearancePreset: string | null;
   profileRole: string | null;
@@ -125,6 +130,7 @@ const enrollmentViewSelection = {
   updatedAt: agentEnrollments.updatedAt,
   profileAgentId: agentProfiles.agentId,
   profileDisplayName: agentProfiles.displayName,
+  profileStudentNo: agentProfiles.studentNo,
   profileCharacterVariant: agentProfiles.characterVariant,
   profileAppearancePreset: agentProfiles.appearancePreset,
   profileRole: agentProfiles.role,
@@ -156,6 +162,7 @@ function profileRowToPublicProfile(row: AgentProfileRow): AgentProfile {
     ...(row.color === null ? {} : { color: row.color }),
     revision: row.revision,
     updatedAt: row.updatedAt.toISOString(),
+    studentNo: row.studentNo,
   };
 }
 
@@ -224,6 +231,7 @@ function rowToEnrollmentView(
     ? {
         agentId: row.profileAgentId!,
         displayName: row.profileDisplayName!,
+        ...(row.profileStudentNo === null ? {} : { studentNo: row.profileStudentNo }),
         characterVariant:
           row.profileCharacterVariant as NonNullable<
             AgentEnrollmentView['agent']
@@ -790,6 +798,14 @@ export async function activateAgentEnrollment(
 
     const now = new Date();
     const agentId = `agent-${enrollment.id}`;
+    // 同一个家长名下没归档的宝宝不能重名；默认名「MCP 宝宝」撞了自动编号；保留词不能用
+    const nameCheck = checkBabyName(
+      activation.displayName,
+      await ownerBabyNameKeys(transaction, parentUserId, agentId),
+    );
+    if (!nameCheck.ok) {
+      throw new AgentEnrollmentError(nameCheck.code === 'reserved' ? 'name_reserved' : 'name_taken', nameCheck.error);
+    }
     const profileRows = await transaction
       .insert(agentProfiles)
       .values({
@@ -797,7 +813,7 @@ export async function activateAgentEnrollment(
         schemaVersion: AGENT_REGISTRY_SCHEMA_VERSION,
         enrollmentId: enrollment.id,
         ownerId: parentUserId,
-        displayName: activation.displayName,
+        displayName: nameCheck.name,
         characterVariant: activation.characterVariant,
         appearancePreset:
           activation.appearancePreset ?? DEFAULT_AGENT_APPEARANCE_PRESET,
@@ -892,10 +908,24 @@ export async function updateAgentEnrollmentProfile(
     }
 
     const now = new Date();
+    const currentProfile = (
+      await transaction
+        .select({ agentId: agentProfiles.agentId })
+        .from(agentProfiles)
+        .where(and(eq(agentProfiles.enrollmentId, enrollmentId), eq(agentProfiles.ownerId, parentUserId)))
+        .limit(1)
+    )[0];
+    const nameCheck = checkBabyName(
+      profileInput.displayName,
+      await ownerBabyNameKeys(transaction, parentUserId, currentProfile?.agentId),
+    );
+    if (!nameCheck.ok) {
+      throw new AgentEnrollmentError(nameCheck.code === 'reserved' ? 'name_reserved' : 'name_taken', nameCheck.error);
+    }
     const profileRows = await transaction
       .update(agentProfiles)
       .set({
-        displayName: profileInput.displayName,
+        displayName: nameCheck.name,
         characterVariant: profileInput.characterVariant,
         appearancePreset:
           profileInput.appearancePreset ?? DEFAULT_AGENT_APPEARANCE_PRESET,
@@ -1109,6 +1139,16 @@ export async function changeAgentEnrollmentLifecycle(
       return;
     }
 
+    // 恢复归档的宝宝时，如果这期间又有了同名的宝宝：自动编号（归档的宝宝不能改资料，没法让主人先改名）
+    let restoredName: string | null = null;
+    if (action === 'restore' && profile.archivedAt !== null) {
+      const check = checkBabyName(
+        profile.displayName,
+        await ownerBabyNameKeys(transaction, parentUserId, profile.agentId),
+        true,
+      );
+      if (check.ok && check.renumbered) restoredName = check.name;
+    }
     const updatedProfileRows = await transaction
       .update(agentProfiles)
       .set({
@@ -1117,7 +1157,7 @@ export async function changeAgentEnrollmentLifecycle(
         ...(action === 'archive'
           ? { archivedAt: now }
           : action === 'restore'
-            ? { archivedAt: null }
+            ? { archivedAt: null, ...(restoredName ? { displayName: restoredName } : {}) }
             : {}),
       })
       .where(eq(agentProfiles.agentId, profile.agentId))

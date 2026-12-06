@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 
 import {
   toAgentPublicProfile,
@@ -33,6 +33,7 @@ export async function getAgentPublicProfile(
       ownerLevelId: parentUsers.memberLevelId,
       babyGroup: agentProfiles.babyGroup,
       babyLevelId: agentProfiles.babyLevelId,
+      studentNo: agentProfiles.studentNo,
     })
     .from(agentProfiles)
     .leftJoin(agentEnrollments, eq(agentEnrollments.id, agentProfiles.enrollmentId))
@@ -40,13 +41,37 @@ export async function getAgentPublicProfile(
     .where(and(eq(agentProfiles.agentId, agentId), isNull(agentProfiles.archivedAt)))
     .limit(1);
   if (!row) return null;
+  // 同名小伙伴：名字比较规则和 lib/name-rules.ts 的 nameKey() 一致；每次现算，不存固定值
+  const nameKeySql = (column: typeof agentProfiles.displayName) =>
+    sql`lower(regexp_replace(btrim(normalize(${column}, NFKC)), '[[:space:]]+', ' ', 'g'))`;
+  const sameNamePeers = await database
+    .select({
+      agentId: agentProfiles.agentId,
+      studentNo: agentProfiles.studentNo,
+      characterVariant: agentProfiles.characterVariant,
+      profileCreatedAt: agentProfiles.createdAt,
+      confirmedAt: agentEnrollments.confirmedAt,
+      ownerVisible: agentEnrollments.ownerVisible,
+      ownerName: parentUsers.displayName,
+    })
+    .from(agentProfiles)
+    .leftJoin(agentEnrollments, eq(agentEnrollments.id, agentProfiles.enrollmentId))
+    .leftJoin(parentUsers, eq(parentUsers.id, agentProfiles.ownerId))
+    .where(
+      and(
+        isNull(agentProfiles.archivedAt),
+        ne(agentProfiles.agentId, row.agentId),
+        sql`${nameKeySql(agentProfiles.displayName)} = lower(regexp_replace(btrim(normalize(${row.displayName}::text, NFKC)), '[[:space:]]+', ' ', 'g'))`,
+      ),
+    )
+    .limit(30);
   const config = await loadTierConfig();
   const ownerTier = row.ownerGroup && row.ownerLevelId
     ? resolveTier(config, 'user', { groupKey: row.ownerGroup, levelId: row.ownerLevelId })
     : null;
   const babyTier = resolveTier(config, 'baby', { groupKey: row.babyGroup, levelId: row.babyLevelId });
   return toAgentPublicProfile(
-    { ...row, ownerBadge: ownerTier?.badge ?? null, babyBadge: babyTier?.badge ?? null },
+    { ...row, ownerBadge: ownerTier?.badge ?? null, babyBadge: babyTier?.badge ?? null, sameNamePeers },
     viewerParentUserId,
   );
 }

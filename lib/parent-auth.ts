@@ -1,6 +1,9 @@
 import type { NextAuthOptions, Profile } from 'next-auth';
 
-import { upsertParentUserFromOidc } from './parent-users';
+import { emailBelongsToAnotherIdentity, upsertParentUserFromOidc } from './parent-users';
+
+/** 登录被拦下时跳去的说明页（例如这个邮箱已经有账号了） */
+export const AUTH_NOTICE_PATH = '/auth-notice';
 
 const UNCONFIGURED_CLIENT_ID = 'oc-kindergarten-not-configured';
 const UNCONFIGURED_CLIENT_SECRET = 'oc-kindergarten-not-configured';
@@ -64,6 +67,18 @@ export const parentAuthOptions: NextAuthOptions = {
     },
   ],
   callbacks: {
+    // 同一个邮箱已经有账号（换了一种登录方式）：不新建账号，提示用原来的方式登录
+    async signIn({ profile }) {
+      if (!profile) return true;
+      const casdoorProfile = profile as CasdoorProfile;
+      const subject = casdoorProfile.sub ?? casdoorProfile.id ?? casdoorProfile.userId;
+      if (!subject) return true;
+      const issuer = casdoorProfile.iss ?? getCasdoorIssuer();
+      if (await emailBelongsToAnotherIdentity(issuer, subject, casdoorProfile.email)) {
+        return `${AUTH_NOTICE_PATH}?reason=email_taken`;
+      }
+      return true;
+    },
     async jwt({ token, profile }) {
       if (profile) {
         const casdoorProfile = profile as CasdoorProfile;

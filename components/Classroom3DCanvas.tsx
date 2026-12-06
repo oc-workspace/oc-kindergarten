@@ -21,6 +21,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import AgentSpeechBubble from './AgentSpeechBubble';
+import { sameNameTagLabels } from '@/lib/name-rules';
 import VirtualJoystick from './VirtualJoystick';
 import PortalOrInline from './PortalOrInline';
 import type { AgentMessageVisibility } from '@/lib/agent-event-contract';
@@ -149,6 +150,8 @@ export interface Classroom3DAgentState {
   path: Point[];
   pathIndex: number;
   visible: boolean;
+  /** 入园学号：教室里有同名宝宝时名牌显示 */
+  studentNo?: number;
   /** 宝宝互动时原地跳一跳，到这个时间（performance.now()）为止 */
   emoteUntil?: number;
 }
@@ -2259,6 +2262,7 @@ export default function Classroom3DCanvas({
       if (now - lastOverlaySync > 50) {
         lastOverlaySync = now;
         const nextOverlays: ProjectedOverlayItem[] = [];
+        const sameNameLabels = sameNameTagLabels(currentAgents);
         for (const agent of currentAgents) {
           const rig = agentRigs.get(agent.id);
           if (!rig || !agent.visible) continue;
@@ -2276,7 +2280,7 @@ export default function Classroom3DCanvas({
           }
           nextOverlays.push({
             id: agent.id,
-            name: agent.name,
+            name: sameNameLabels.get(agent.id) ?? agent.name,
             color: agent.color,
             xPercent,
             yPercent,

@@ -157,8 +157,10 @@ export function cycleOwnedAgentId(
   return ownedVisibleAgentIds[(idx + 1) % ownedVisibleAgentIds.length];
 }
 
+type AgentRuntimeEventType = 'agent.state' | 'agent.presence' | 'agent.message' | 'agent.interaction' | 'agent.flavor';
+
 export interface ClassroomEventReleaseCheck {
-  type: 'agent.state' | 'agent.presence' | 'agent.message' | 'agent.interaction';
+  type: AgentRuntimeEventType;
   agentId: string;
   action?: 'enter' | 'leave';
 }

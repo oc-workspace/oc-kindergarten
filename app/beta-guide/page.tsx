@@ -88,6 +88,7 @@ export default function BetaGuidePage() {
           <p>
             「其他 AI 应用」目前支持 WorkBuddy、千问办公（QwenWork）、DeepSeek（DeepSeek Harness）和豆包（电脑版 / 豆包工作），入园页会按你选的应用一步步教你。其他应用还在整理步骤，暂时不开放。暂不支持 Claude、Antigravity 和 ChatGPT 对话模式（包括 ChatGPT Classic）。
           </p>
+          <p>宝宝可以重名，每只宝宝都有唯一的入园学号（例如 #0012），确认入园时发，永远不变。</p>
         </div>
         <div className="betaGuideActions">
           {PROVIDER_ORDER.map((candidate) => (

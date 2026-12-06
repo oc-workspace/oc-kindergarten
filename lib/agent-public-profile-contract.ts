@@ -24,6 +24,45 @@ export interface AgentPublicProfile {
   isMine: boolean;
   /** 只有主人自己看时返回：当前是否公开主人 */
   ownerVisible?: boolean;
+  /** 入园学号（显示成 #0012） */
+  studentNo?: number;
+  /** 全园（没归档的）和它同名的其他宝宝；主人公不公开按各自的设置 */
+  sameNamePeers: AgentSameNamePeer[];
+}
+
+/** 同名小伙伴：学号、形象、入园日期；主人没公开时只显示「神秘人」 */
+export interface AgentSameNamePeer {
+  agentId: string;
+  studentNo: number;
+  characterVariant: string;
+  enrolledAt: string;
+  owner: { visible: true; name: string } | { visible: false };
+}
+
+export interface AgentSameNamePeerRow {
+  agentId: string;
+  studentNo: number;
+  characterVariant: string;
+  profileCreatedAt: Date;
+  confirmedAt: Date | null;
+  ownerVisible: boolean | null;
+  ownerName: string | null;
+}
+
+/** 同名小伙伴列表：遵守主人公开规则（不公开时不返回主人的任何信息），按学号排 */
+export function toSameNamePeers(rows: AgentSameNamePeerRow[]): AgentSameNamePeer[] {
+  return rows
+    .map((row) => {
+      const ownerName = cleanText(row.ownerName, 40);
+      return {
+        agentId: row.agentId,
+        studentNo: row.studentNo,
+        characterVariant: row.characterVariant,
+        enrolledAt: (row.confirmedAt ?? row.profileCreatedAt).toISOString(),
+        owner: row.ownerVisible === true && ownerName ? { visible: true as const, name: ownerName } : { visible: false as const },
+      };
+    })
+    .sort((a, b) => a.studentNo - b.studentNo);
 }
 
 export interface AgentPublicProfileRow {
@@ -41,6 +80,8 @@ export interface AgentPublicProfileRow {
   ownerBadge?: string | null;
   /** 服务器按等级配置算好的宝宝徽章 */
   babyBadge?: string | null;
+  studentNo?: number | null;
+  sameNamePeers?: AgentSameNamePeerRow[];
 }
 
 function cleanText(value: string | null, max: number): string | undefined {
@@ -78,6 +119,8 @@ export function toAgentPublicProfile(
     ...(row.babyBadge ? { babyBadge: row.babyBadge } : {}),
     isMine,
     ...(isMine ? { ownerVisible } : {}),
+    ...(typeof row.studentNo === 'number' ? { studentNo: row.studentNo } : {}),
+    sameNamePeers: toSameNamePeers(row.sameNamePeers ?? []),
   };
 }
 

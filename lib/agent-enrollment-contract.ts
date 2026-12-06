@@ -61,6 +61,8 @@ export function canParentEditAgentProfile(
 export interface EnrolledAgentSummary extends ProviderAgentDraft {
   agentId: string;
   displayName: string;
+  /** 入园学号 */
+  studentNo?: number;
   characterVariant: AgentCharacterVariant;
   revision: number;
   updatedAt: string;

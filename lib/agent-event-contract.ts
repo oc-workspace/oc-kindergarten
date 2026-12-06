@@ -105,11 +105,29 @@ export interface AgentInteractionEvent extends AgentEventBase {
   visibility: InteractionVisibility;
 }
 
+/**
+ * 系统趣味事件（不是宝宝自己说的话）：目前只有「同名宝宝碰面打招呼」。
+ * 由服务器在宝宝进教室时生成，公开；教室气泡带 ✨ 角标，最近动态记成灰色系统行，
+ * 不计入宝宝发言，不能做成长瞬间。Runtime 不能上报这类事件。
+ */
+export interface AgentFlavorEvent extends AgentEventBase {
+  type: 'agent.flavor';
+  flavor: 'same_name_greeting';
+  /** newcomer：刚进教室的那只；resident：原来就在教室的那只 */
+  role: 'newcomer' | 'resident';
+  peerAgentId: string;
+  /** 气泡里的话 */
+  line: string;
+  /** 最近动态里的一行，例如「遇到了同名小伙伴 小橘 #0012」 */
+  note: string;
+}
+
 export type AgentRuntimeEvent =
   | AgentStateEvent
   | AgentPresenceEvent
   | AgentMessageEvent
-  | AgentInteractionEvent;
+  | AgentInteractionEvent
+  | AgentFlavorEvent;
 
 export type AgentEventParseResult =
   | { ok: true; event: AgentRuntimeEvent }
@@ -268,6 +286,21 @@ export function parseAgentRuntimeEvent(input: unknown): AgentEventParseResult {
       return { ok: false, error: 'interaction visibility 只能是 public 或 participants' };
     }
     return { ok: true, event: input as unknown as AgentInteractionEvent };
+  }
+
+  if (input.type === 'agent.flavor') {
+    if (input.flavor !== 'same_name_greeting') return { ok: false, error: 'flavor 不受支持' };
+    if (input.role !== 'newcomer' && input.role !== 'resident') return { ok: false, error: 'flavor role 不受支持' };
+    if (!isNonEmptyString(input.peerAgentId) || input.peerAgentId === input.agentId) {
+      return { ok: false, error: 'flavor peerAgentId 无效' };
+    }
+    for (const field of ['line', 'note'] as const) {
+      const value = input[field];
+      if (!isNonEmptyString(value) || Array.from(value).length > 120) {
+        return { ok: false, error: `flavor ${field} 必须是 1 到 120 个字符` };
+      }
+    }
+    return { ok: true, event: input as unknown as AgentFlavorEvent };
   }
 
   return { ok: false, error: '事件 type 不受支持' };

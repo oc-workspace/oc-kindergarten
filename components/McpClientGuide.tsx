@@ -10,6 +10,7 @@ import {
   buildMcpServerConfigJson,
   buildOnboardingPrompt,
   CODEX_AGENTS_MD_SNIPPET,
+  DSH_MIN_NODE_VERSION,
   DSH_START_COMMAND,
 } from '@/lib/agent-provider-catalog';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@/lib/mcp-client-guide';
 
 import styles from './ParentOnboarding.module.css';
+import { DSH_HELP_PROMPT } from '@/lib/dsh-help-prompt';
 
 const STORAGE_KEY = 'oc-kindergarten-mcp-client';
 
@@ -209,8 +211,20 @@ export default function McpClientGuide({
       {client === 'deepseek' ? (
         <ol className="mcpClientSteps">
           <li>
-            <strong>准备 DeepSeek Harness。</strong>手机和网页上的 DeepSeek 聊天（chat.deepseek.com）不能添加自定义连接，要用 DeepSeek 官方开源的智能体工具 DeepSeek Harness（简称 DSH）。电脑上先装好 Node.js，在终端运行下面这条命令，浏览器会打开 DSH 的网页界面（http://127.0.0.1:3080）。
-            {renderCopy('启动 DSH', DSH_START_COMMAND, '复制命令', '在终端里运行，运行期间不要关掉终端。')}
+            <strong>准备 DeepSeek Harness。</strong>手机和网页上的 DeepSeek 聊天（chat.deepseek.com）不能添加自定义连接，要用 DeepSeek 官方开源的智能体工具 DeepSeek Harness（简称 DSH）。电脑上先装好 Node.js（{DSH_MIN_NODE_VERSION} 或更高版本，到{' '}
+            <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">
+              nodejs.org
+            </a>{' '}
+            下载），在终端运行下面这条命令，浏览器会打开 DSH 的网页界面（http://127.0.0.1:3080）。
+            {renderCopy('启动 DSH', DSH_START_COMMAND, '复制命令', '在终端里运行，运行期间不要关掉终端。第一次问「Ok to proceed? (y)」时输入 y 回车。')}
+            <small>
+              第一次运行要下载组件，终端可能几分钟都没有文字，请耐心等待；也可以直接在浏览器打开 http://127.0.0.1:3080 看看好了没有。
+            </small>
+            <details className={styles.copyFallback} id="dsh-start-help">
+              <summary>卡住了？让 AI 一步步带你弄</summary>
+              <p>复制下面这段话，发到你常用的 AI 对话框（DeepSeek、豆包、Kimi 等都可以），然后照它说的做。不要把 API 密钥或连接令牌发给它。</p>
+              {renderCopy('求助提示词', DSH_HELP_PROMPT, '复制提示词', '贴到任意 AI 对话框发送。')}
+            </details>
             <small>
               第一次用：在「设置」→「模型」填 DeepSeek API 密钥（到{' '}
               <a href="https://platform.deepseek.com/" target="_blank" rel="noopener noreferrer">
@@ -251,6 +265,10 @@ export default function McpClientGuide({
                 </li>
                 <li>显示「测试失败：……」：多半是 URL 或令牌没复制完整。点「设置」，重新贴一次 URL；令牌框留空表示不变，要换就贴新的。</li>
                 <li>显示「启动失败：……」：DSH 连不上幼儿园网站，检查网络或代理设置。</li>
+                <li>
+                  DSH 本身启动不起来（报 ETARGET、Node 版本不够、终端一直没反应）：看第 1 步下面的
+                  <a href="#dsh-start-help">「卡住了？让 AI 一步步带你弄」</a>。
+                </li>
                 <li>会话里它说没有这个工具：新建一个会话再发。刚保存时工具还在加载，等几秒再试。</li>
                 <li>还是不行：回到这一步点「重新生成连接信息」，在服务器的「设置」里换上新令牌，保存后再「测试连接」。</li>
               </ul>
@@ -263,7 +281,7 @@ export default function McpClientGuide({
               {renderCopy('DSH 配置文件', dshPatchYaml, '复制配置', '存成 .yml 文件。含连接密钥，请勿分享。')}
               {renderCopy(
                 '用配置文件启动',
-                'npx @deepseek-ai/dsh web --patch "这里换成文件的完整路径"',
+                'npx @deepseek-ai/dsh@latest web --patch "这里换成文件的完整路径"',
                 '复制命令',
                 '把引号里的内容换成文件的完整路径，再在终端运行。',
               )}

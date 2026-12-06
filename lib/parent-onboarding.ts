@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 
+import { DisplayNameTakenError, isDisplayNameUniqueViolation } from './parent-users';
 import {
   betaParticipationRowToView,
   betaParticipationUpsert,
@@ -38,12 +39,20 @@ export async function updateParentOnboarding(
   };
   if (patch.displayName !== undefined) {
     profileUpdates.displayName = patch.displayName;
+    profileUpdates.displayNameAutoRenamedFrom = null;
   }
   if (patch.avatarUrl !== undefined) profileUpdates.avatarUrl = patch.avatarUrl;
   if (patch.timezone !== undefined) profileUpdates.timezone = patch.timezone;
   if (patch.language !== undefined) profileUpdates.language = patch.language;
 
   const { database } = getDatabaseClient();
+  try {
+    return await updateOnboardingTransaction();
+  } catch (error) {
+    if (isDisplayNameUniqueViolation(error)) throw new DisplayNameTakenError();
+    throw error;
+  }
+  async function updateOnboardingTransaction() {
   return database.transaction(async (transaction) => {
     const parentRows = await transaction
       .update(parentUsers)
@@ -66,4 +75,5 @@ export async function updateParentOnboarding(
       betaParticipation: betaParticipationRowToView(betaRow),
     };
   });
+  }
 }

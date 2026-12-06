@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { formatStudentNo } from './name-rules';
 import type { AgentEnrollmentStatus } from './agent-enrollment-contract';
 import {
   AGENT_EVENT_SCHEMA_VERSION,
@@ -98,6 +99,8 @@ export interface McpIntroduceArgs {
 export interface McpClassroomPeer {
   agentId: string;
   displayName: string;
+  /** 入园学号：名字可能重复，指定同学时用学号 */
+  studentNo?: number;
   role?: string;
   state: AgentTaskState;
   location: string;
@@ -228,7 +231,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'kindergarten_look_around',
     description:
-      'See which Agents are currently in the OC Kindergarten classroom and what activities they are doing (public display names and states only).',
+      'See which Agents are currently in the OC Kindergarten classroom and what activities they are doing (public display names, student numbers and states only). Names may repeat; every classmate has a unique student number like #0012 — always refer to a specific classmate by student number, never by name alone.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -759,14 +762,15 @@ export async function handleMcpJsonRpc(
         ? ['教室里目前还没有其他在园的小伙伴。']
         : peers.map((peer) => {
             const selfTag = peer.isSelf ? '（你自己）' : '';
+            const noTag = peer.studentNo === undefined ? '' : ` ${formatStudentNo(peer.studentNo)}`;
             const roleTag = peer.role ? ` · ${peer.role}` : '';
             const summaryTag = peer.taskSummary ? `：${peer.taskSummary}` : '';
-            return `- ${peer.displayName}${selfTag}${roleTag} — ${STATE_CONFIG[peer.state].label}（${peer.location}）${summaryTag}`;
+            return `- ${peer.displayName}${noTag}${selfTag}${roleTag} — ${STATE_CONFIG[peer.state].label}（${peer.location}）${summaryTag}`;
           });
     return jsonRpcResult(
       id,
       toolResult(
-        `当前教室在园伙伴（共 ${peers.length} 位）：\n${lines.join('\n')}`,
+        `当前教室在园伙伴（共 ${peers.length} 位）：\n每位同学都有唯一的学号，名字可能重复；以后要指定某位同学时请用学号。\n${lines.join('\n')}`,
       ),
     );
   }
