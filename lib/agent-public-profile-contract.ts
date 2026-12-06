@@ -70,11 +70,14 @@ export function toAgentPublicProfile(
   };
 }
 
-/** 入园第几天：入园当天算第 1 天 */
+/** 入园第几天：按看档案的人所在时区的日历天算，入园当天算第 1 天 */
 export function daysSinceEnrolled(enrolledAt: string, now = new Date()): number {
-  const start = new Date(enrolledAt).getTime();
-  if (!Number.isFinite(start)) return 1;
-  return Math.max(1, Math.floor((now.getTime() - start) / 86_400_000) + 1);
+  const start = new Date(enrolledAt);
+  if (!Number.isFinite(start.getTime())) return 1;
+  const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  // 夏令时那天一天不是 24 小时，四舍五入
+  return Math.max(1, Math.round((today - startDay) / 86_400_000) + 1);
 }
 
 export function parseOwnerVisibilityPatch(

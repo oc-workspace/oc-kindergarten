@@ -13,8 +13,8 @@ import {
 const PROFILE_PANEL_LAYOUT: GamePanelLayout = {
   widthRatio: 0.3,
   maxWidth: 420,
-  heightRatio: 0.62,
-  maxHeight: 560,
+  heightRatio: 0.5,
+  maxHeight: 440,
   align: 'right',
 };
 

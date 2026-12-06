@@ -63,6 +63,9 @@ assert.deepEqual(toAgentPublicProfile({ ...base, ownerVisible: true, ownerName: 
 }
 assert.equal(daysSinceEnrolled('2026-12-06T00:00:00Z', new Date('2026-12-06T10:00:00Z')), 1);
 assert.equal(daysSinceEnrolled('2026-12-01T00:00:00Z', new Date('2026-12-06T10:00:00Z')), 6);
+// 按日历天：前一天晚上入园，第二天一早就是第 2 天（不足 24 小时也算）
+assert.equal(daysSinceEnrolled(new Date(2026, 11, 5, 23, 0).toISOString(), new Date(2026, 11, 6, 8, 0)), 2);
+assert.equal(daysSinceEnrolled(new Date(2026, 11, 6, 9, 0).toISOString(), new Date(2026, 11, 6, 8, 0)), 1);
 assert.equal(OWNER_MYSTERY_NAME, '神秘人');
 assert.ok(OWNER_VISIBILITY_TIP.includes('昵称') && OWNER_VISIBILITY_TIP.includes('神秘人'));
 
