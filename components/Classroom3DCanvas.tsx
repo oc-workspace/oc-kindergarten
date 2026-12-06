@@ -2391,7 +2391,8 @@ export default function Classroom3DCanvas({
             style={{
               left: `${item.xPercent}%`,
               top: `${item.yPercent}%`,
-              borderColor: item.color,
+              // 自己的宝宝名牌有宝宝颜色的描边，别人的宝宝没有，方便一眼区分
+              borderColor: item.owned || item.id === '__visitor_roamer__' ? item.color : 'transparent',
             }}
             onClick={(event) => {
               if (item.id !== '__visitor_roamer__') {

@@ -617,6 +617,8 @@ function drawAgentNameTag(
   agent: RuntimeAgent,
   icon: HTMLImageElement | null = null,
   layout = agentNameTagLayout(context, agent, icon),
+  /** 自己的宝宝名牌有宝宝颜色的描边，别人的宝宝没有，方便一眼区分 */
+  outlined = true,
 ) {
   context.save();
   context.font = NAME_TAG_FONT;
@@ -630,7 +632,7 @@ function drawAgentNameTag(
   context.beginPath();
   context.roundRect(x + 0.5, y + 0.5, width - 1, NAME_TAG_HEIGHT - 1, 4);
   context.fill();
-  context.stroke();
+  if (outlined) context.stroke();
 
   context.beginPath();
   context.moveTo(pointerX - 3, y + NAME_TAG_HEIGHT - 1);
@@ -638,7 +640,7 @@ function drawAgentNameTag(
   context.lineTo(pointerX + 3, y + NAME_TAG_HEIGHT - 1);
   context.closePath();
   context.fill();
-  context.stroke();
+  if (outlined) context.stroke();
 
   const iconSpace = icon ? NAME_TAG_ICON_SIZE + NAME_TAG_ICON_GAP : 0;
   if (icon) {
@@ -3053,7 +3055,7 @@ export default function ClassroomSimulation({
           ? { ...agent, name: `${agent.name} · 操控中` }
           : agent;
         const layout = agentNameTagLayout(tagContext, tagAgent, icon);
-        drawAgentNameTag(tagContext, tagAgent, icon, layout);
+        drawAgentNameTag(tagContext, tagAgent, icon, layout, ownedAgentIdsRef.current.has(agent.id));
         drawUnreadBadge(tagContext, layout, unreadCountsRef.current[agent.id] ?? 0);
       }
       if (roam2DRef.current.active) {
