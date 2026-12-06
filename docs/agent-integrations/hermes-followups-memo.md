@@ -1,5 +1,7 @@
 # Hermes 后续事项备忘
 
+> **进展（2026-12-07）**：OpenClaw 已验收，Hermes 插件按 dev → prod 流程重建（dev `oc-workspace/oc-kindergarten-hermes-plugin`，prod `oWinnieo/oc-kindergarten-hermes-plugin`），发布 `v0.1.0-beta.2`，2.1、2.2 和插件 README 已处理，详见 `docs/progress/2026-12-07.md`。剩下真实 Hermes 多 profile 端到端验收。
+
 > 决策（2026-12-03）：**先把 OpenClaw 的入园 → 归档 → 转学/毕业 → 删除 → 重新入园全流程跑通，再照同样做法完成 Hermes。** 本文记录 Hermes 侧已知问题与待办，OpenClaw 验收完成后按此继续。
 
 ## 1. 背景与现状
@@ -30,11 +32,11 @@
 
 ## 3. 待办
 
-- [ ] **插件 README（面向开发者）**：补充 `hermes kindergarten unpair` 与 `doctor` 用法、多 profile 时的配对 / 清理说明（对齐 OpenClaw 插件 README 的 pair / unpair / status 章节）。
+- [x] **插件 README（面向开发者）**（beta.2）：补充 `hermes kindergarten unpair` 与 `doctor` 用法、多 profile 时的配对 / 清理说明（对齐 OpenClaw 插件 README 的 pair / unpair / status 章节）。
 - [ ] **面向家长的说明**：两个插件都没有小白可读的说明；计划放在幼儿园 `public/join` / `public/leave` 下，并与插件 README 互相链接。OpenClaw 版先做，Hermes 照搬。
-- [ ] **仓库改动流程待定**：插件仓库属 `oWinnieo`，不在 dev 的 `oc-push`（`oc-workspace`）流程内。动手前需用户确认：直接在 `oWinnieo` 仓库开 PR，还是先在服务器准备好再由用户推送。
-- [ ] **修复 2.1**，并用真实 Hermes 多 profile 环境端到端验收：入园（指定目标 profile）→ 家长确认 → 教室出现 → 归档 → 复制转学/毕业消息给原 bot → 只清理该 profile → 管理员彻底删除 → 用新配对码重新入园。
-- [ ] **核实 2.2**，修正重启文案。
+- [x] **仓库改动流程**：按 dev（`oc-workspace`）→ prod（`oWinnieo`）规范重建（2026-12-07）。原文：：插件仓库属 `oWinnieo`，不在 dev 的 `oc-push`（`oc-workspace`）流程内。动手前需用户确认：直接在 `oWinnieo` 仓库开 PR，还是先在服务器准备好再由用户推送。
+- [x] **修复 2.1**（插件 beta.2 的 `status --all` / `unpair --agent`，幼儿园消息已改）；端到端验收仍待做：，并用真实 Hermes 多 profile 环境端到端验收：入园（指定目标 profile）→ 家长确认 → 教室出现 → 归档 → 复制转学/毕业消息给原 bot → 只清理该 profile → 管理员彻底删除 → 用新配对码重新入园。
+- [x] **2.2**：beta.2 起配对 / 解除配对都不需要重启 Gateway，文案已去掉重启。
 - [ ] **MCP 替代接入（可选）**：核实 Hermes 是否支持带 Bearer 令牌的远程 MCP（Streamable HTTP）；若支持，在入园页注明「推荐插件方式（状态自动上报更准）；装不了插件时可选 MCP」。OpenClaw 同样待核实。
 
 ## 4. OpenClaw 先行验收清单（完成后再开始本文待办）

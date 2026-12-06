@@ -2,9 +2,9 @@ import type { AgentProvider } from './provider-binding-contract';
 
 /** Pinned OpenClaw bridge plugin tag. Keep in sync with public/join/openclaw.md. */
 export const OPENCLAW_PLUGIN_VERSION = 'v0.5.0-beta.5';
-export const HERMES_PLUGIN_VERSION = 'v0.1.0-beta.1';
+export const HERMES_PLUGIN_VERSION = 'v0.1.0-beta.2';
 export const HERMES_PLUGIN_COMMIT =
-  '9e32d7619c5b9b331704c725ff43ef5bebd8a0e6';
+  '6ef44ef2eb56102c855eb24ea81a1365806ad85a';
 
 export const AGENT_DEPLOYMENTS = ['host', 'docker'] as const;
 export type AgentDeployment = (typeof AGENT_DEPLOYMENTS)[number];
@@ -138,7 +138,8 @@ export const AGENT_PROVIDER_CATALOG: Record<
     provider: 'hermes',
     label: 'Hermes Agent',
     minimumVersion: 'v2026.7.30 / 0.19.1',
-    identityLabel: 'Hermes profile',
+    // Hermes 的 nativeAgentId 是插件给每个 profile 生成的身份，不是 profile 名
+    identityLabel: '幼儿园身份 ID',
     needsNativeAgentId: false,
     installCommand: HERMES_INSTALL_COMMAND,
     statusCommand: 'hermes kindergarten status',
@@ -252,10 +253,11 @@ export function buildLeaveInstructions(options: {
     prompt: [
       intro,
       identity
-        ? `【目标】只清理幼儿园身份（nativeAgentId）为「${identity}」的 Hermes profile：用 hermes profile list 列出 profile，逐个运行 hermes kindergarten status 找到身份一致的那个；都找不到就告诉我“已经是干净的”并结束。`
-        : '【目标】用 hermes profile list 列出 profile，并问我要清理哪一个，不要猜。',
-      '【执行】在目标 profile（对应的 HERMES_HOME）下运行 hermes kindergarten unpair，再用 status 确认；不要动其他 profile，不要删除插件目录。',
-      '【先汇报再重启】先告诉我清理结果，再执行 hermes gateway restart；若当前会话运行在这个 Gateway 内不要在回复前重启，无法重启就把这条命令告诉我。',
+        ? `【目标】只清理幼儿园身份（nativeAgentId）为「${identity}」的 Hermes profile：先运行 hermes kindergarten status --all 看它在哪个 profile；本机没有这个身份就告诉我“已经是干净的”并结束。`
+        : '【目标】先运行 hermes kindergarten status --all，并问我要清理哪一个 profile，不要猜。',
+      `【执行】hermes kindergarten unpair --agent ${identity ?? '<nativeAgentId>'}，再用 status --all 确认它显示 paired: False；不要动其他 profile，不要删除插件目录。不需要重启 Gateway。`,
+      `【插件是旧版时】如果提示不认识 --all 或 --agent，说明插件还是旧版：按 ${buildJoinGuideUrl('hermes', options.endpoint)} 升级到 ${HERMES_PLUGIN_VERSION} 后再做；不方便升级就只看各 profile 的 kindergarten/identity.json（只有身份、不含密钥，不要打开 connection.json），在身份一致的 profile 下运行 hermes kindergarten unpair。`,
+      '【先汇报】把清理结果告诉我，说明清理的是哪个 profile。',
       '【安全红线】不要输出任何 token、ockg_rt_... 凭据或配置文件全文。',
     ].join('\n'),
   };
@@ -321,9 +323,12 @@ export function buildBatchLeaveInstructions(options: {
     included,
     prompt: [
       intro,
-      `【1 · 找到 profile】用 hermes profile list 列出 profile，逐个运行 hermes kindergarten status，找出幼儿园身份（nativeAgentId）为 ${ids} 的 profile；找不到的跳过，并告诉我是哪些（它们可能在我另一台设备上）。`,
-      '【2 · 清理】分别在每个找到的 profile（对应的 HERMES_HOME）下运行 hermes kindergarten unpair，再用 status 确认；不要动其他 profile，不要删除插件目录。',
-      '【3 · 先汇报再重启】先把结果告诉我，再为清理过的 profile 执行 hermes gateway restart；若当前会话运行在这个 Gateway 内不要在回复前重启，无法重启就把命令告诉我。',
+      `【1 · 确认】先运行 hermes kindergarten status --all，看身份（nativeAgentId）为 ${ids} 的 profile 是否还在；不在本机的跳过，并告诉我是哪些（它们可能在我另一台设备上）。`,
+      '【2 · 清理】对仍在的身份逐个运行：',
+      ...included.map((item) => `hermes kindergarten unpair --agent ${item.nativeAgentId}`),
+      '【3 · 复查】再运行一次 status --all，确认它们都显示 paired: False；不要动列表以外的 profile，不要删除插件目录。不需要重启 Gateway。',
+      `【插件是旧版时】如果提示不认识 --all 或 --agent，先按 ${buildJoinGuideUrl('hermes', options.endpoint)} 升级到 ${HERMES_PLUGIN_VERSION}。`,
+      '【4 · 先汇报】把结果告诉我，说明每个身份对应清理的是哪个 profile。',
       safety,
     ].join('\n'),
   };
@@ -523,7 +528,7 @@ export function buildOnboardingPrompt(options: {
     ONBOARDING_RESUME_LINE,
     options.provider === 'openclaw'
       ? `【目标 1 · 连通与安装】使用固定版本 ${OPENCLAW_PLUGIN_VERSION} 的官方插件（已是该版本就跳过安装；旧版按指南升级，不要降级），确保 status / doctor 检查无阻塞错误。`
-      : '【目标 1 · 连通与安装】安装指南指定的固定版本官方插件，确保 status / doctor 检查无阻塞错误。',
+      : `【目标 1 · 连通与安装】在要入园的 profile 里使用固定版本 ${HERMES_PLUGIN_VERSION} 的官方插件（已是该版本就跳过安装；旧版按指南升级，不要降级），确保 status / doctor 检查无阻塞错误。`,
     '【目标 2 · 完成配对】使用上方一次性配对码完成配对，使网页端进入「等待主人确认」。',
     '【目标 3 · 先汇报再重启】先向我汇报配对成功并提醒我去网页选造型点“确认入园”；若当前会话运行在 Gateway 内不要自杀式同步重启，若受容器权限限制无法重启请直接给我唯一一条精准重启命令。',
     '【目标 4 · 闭环验收】等我确认入园后，配合我发一条消息验证教室状态进入活动并回到 idle。',

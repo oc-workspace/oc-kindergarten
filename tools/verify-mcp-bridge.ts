@@ -25,6 +25,8 @@ import {
   ONBOARDING_RESUME_LINE_MCP,
   normalizeHostLogin,
   normalizeTargetBotId,
+  HERMES_PLUGIN_COMMIT,
+  HERMES_PLUGIN_VERSION,
   OPENCLAW_PLUGIN_VERSION,
 } from '../lib/agent-provider-catalog';
 import {
@@ -157,6 +159,16 @@ async function main() {
   assert.ok(openclawCatalog?.installCommand.includes(`#${OPENCLAW_PLUGIN_VERSION}'`));
   const hermesNoPin = buildOnboardingPrompt({ provider: 'hermes', endpoint: 'https://kindergarten.example' });
   assert.equal(hermesNoPin.includes(OPENCLAW_PLUGIN_VERSION), false, 'OpenClaw tag is not shown to Hermes');
+  assert.equal(hermesNoPin.includes(HERMES_PLUGIN_VERSION), true, 'Hermes prompt pins its own tag');
+  assert.equal(hermesNoPin.includes('不要降级'), true);
+  {
+    const joinGuide = readFileSync('public/join/hermes.md', 'utf8');
+    assert.equal(joinGuide.includes(`--branch ${HERMES_PLUGIN_VERSION}`), true, 'join guide installs the pinned tag');
+    assert.equal(joinGuide.split(HERMES_PLUGIN_COMMIT).length - 1, 2, 'join guide verifies the pinned commit (install + upgrade)');
+    const leaveGuide = readFileSync('public/leave/hermes.md', 'utf8');
+    assert.equal(leaveGuide.includes('unpair --agent'), true);
+    assert.equal(leaveGuide.includes('status --all'), true);
+  }
   assert.equal(openclawTargeted.includes('「longbao」'), true);
   const hermesTargeted = buildOnboardingPrompt({
     provider: 'hermes',
@@ -244,6 +256,12 @@ async function main() {
     assert.equal(hermesLeave.prompt.includes('hermes kindergarten unpair'), true);
     assert.equal(hermesLeave.prompt.includes('「hermes-profile-7f3a」'), true);
     assert.equal(hermesLeave.prompt.includes('/leave/hermes.md'), true);
+    // beta.2：按身份一条命令找到并只清理那个 profile，不用逐个 profile 翻，也不用重启 Gateway
+    assert.equal(hermesLeave.prompt.includes('hermes kindergarten status --all'), true);
+    assert.equal(hermesLeave.prompt.includes('hermes kindergarten unpair --agent hermes-profile-7f3a'), true);
+    assert.equal(hermesLeave.prompt.includes('gateway restart'), false);
+    assert.equal(hermesLeave.prompt.includes(HERMES_PLUGIN_VERSION), true, 'old plugin: upgrade hint');
+    assert.equal(hermesLeave.prompt.includes('不要打开 connection.json'), true);
   }
   // 合并转学/毕业消息：同设备多 bot 一次清理；去重、过滤非法身份；少于 2 个或 MCP 返回 null。
   const openclawBatch = buildBatchLeaveInstructions({
@@ -276,6 +294,11 @@ async function main() {
   assert.ok(hermesBatch);
   assert.equal(hermesBatch.prompt.includes('h-1、h-2'), true);
   assert.equal(hermesBatch.prompt.includes('hermes kindergarten unpair'), true);
+  for (const id of ['h-1', 'h-2']) {
+    assert.equal(hermesBatch.prompt.includes(`hermes kindergarten unpair --agent ${id}`), true);
+  }
+  assert.equal(hermesBatch.prompt.includes('status --all'), true);
+  assert.equal(hermesBatch.prompt.includes('gateway restart'), false);
   assert.equal(
     buildBatchLeaveInstructions({
       provider: 'openclaw',
