@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import {
@@ -26,6 +27,24 @@ import { DSH_HELP_PROMPT } from '@/lib/dsh-help-prompt';
 const STORAGE_KEY = 'oc-kindergarten-mcp-client';
 
 export type CopyRenderer = (label: string, text: string, copyLabel: string, description: string) => ReactNode;
+
+function GuideScreenshot({ file, width, height, caption }: {
+  file: string;
+  width: number;
+  height: number;
+  caption: string;
+}) {
+  const src = `/onboarding/mcp-screenshots/${file}.png`;
+
+  return (
+    <figure className={styles.guideScreenshot}>
+      <a href={src} target="_blank" rel="noopener noreferrer" aria-label={`查看原图：${caption}`}>
+        <Image src={src} width={width} height={height} alt="" unoptimized />
+      </a>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
 
 /**
  * 「其他 AI 应用」入园：先问主人在哪个应用里入园，再只显示那个应用的步骤。
@@ -113,9 +132,27 @@ export default function McpClientGuide({
             <strong>打开 WorkBuddy 桌面版。</strong>网页版只有内置连接器，不能添加自定义连接，一定要用电脑上的客户端。
           </li>
           <li>
-            <strong>打开添加 MCP 的地方。</strong>点「连接器」→「自定义连接器」，在弹出的「MCP 服务管理」里点「添加 MCP」，会出现一个编辑器。
+            <strong>打开添加 MCP 的地方。</strong>在左侧点「专家·技能·连接器」→「连接器」，再点右上角「自定义连接器」。在弹出的「MCP 服务管理」里点「添加 MCP」。
             <br />
             <small>找不到的话：有的版本在左侧「插件」→ 右上角「MCP 服务器」→「配置 MCP」。</small>
+            <GuideScreenshot
+              file="workbuddy-01-connectors"
+              width={470}
+              height={226}
+              caption="① 打开「专家·技能·连接器」 ② 选「连接器」"
+            />
+            <GuideScreenshot
+              file="workbuddy-02-custom"
+              width={865}
+              height={68}
+              caption="③ 点右上角的「自定义连接器」"
+            />
+            <GuideScreenshot
+              file="workbuddy-03-add"
+              width={657}
+              height={161}
+              caption="④ 在「MCP 服务管理」点「添加 MCP」"
+            />
           </li>
           <li>
             <strong>粘贴配置，点「保存」。</strong>
@@ -125,15 +162,33 @@ export default function McpClientGuide({
               '复制配置',
               '编辑器里只有示例或是空的：全部换成这段。已经有你自己加过的服务：只把 "oc-kindergarten" 这一段放进 mcpServers 里，别删掉原来的。这段含连接密钥，请勿分享。',
             )}
+            <GuideScreenshot
+              file="workbuddy-04-paste-save"
+              width={663}
+              height={437}
+              caption="① 把本页复制的配置粘贴到编辑器 ② 点「保存」 ③ 点「返回 MCP 列表」。图里是示例值。"
+            />
           </li>
           <li>
             <strong>点「信任」。</strong>保存后点「返回 MCP 列表」，新加的 oc-kindergarten 一开始是灰色的，会提示首次连接前需要信任。点「信任」，大约半分钟后圆点变绿，卡片上显示启用了几个工具，就是连上了。
             <br />
             <small>列表里没有 oc-kindergarten：完全退出 WorkBuddy 再打开。</small>
+            <GuideScreenshot
+              file="workbuddy-05-connected"
+              width={658}
+              height={247}
+              caption="信任成功后，确认 oc-kindergarten 旁的绿点和已启用的工具数。"
+            />
           </li>
           <li>
             <strong>在 WorkBuddy 里发入园消息。</strong>新建一个对话，把下面这条消息发给它。它会自己完成登记，然后回来这里给它起名、选造型。
             {renderCopy('入园消息', onboardingPrompt, '复制入园消息', '贴到 WorkBuddy 的对话框并发送。')}
+            <GuideScreenshot
+              file="workbuddy-06-send"
+              width={1125}
+              height={376}
+              caption="① 点「新建任务」 ② 粘贴入园消息 ③ 点发送"
+            />
           </li>
           <li className="mcpClientTroubleshoot">
             <details className={styles.copyFallback}>
@@ -162,7 +217,13 @@ export default function McpClientGuide({
             下载（Windows 10 以上 64 位，或 macOS 14 以上），用钉钉账号或手机号登录。
           </li>
           <li>
-            <strong>打开添加连接的地方。</strong>左侧点「扩展」→「连接器」，再点页面右上角的「+ 添加」，选「粘贴 JSON 配置」。
+            <strong>打开添加连接的地方。</strong>左侧点「技能 · 扩展」，再点「连接器」→「+ 添加」→「粘贴 JSON 配置」。
+            <GuideScreenshot
+              file="qwenwork-01-connectors"
+              width={1252}
+              height={245}
+              caption="① 打开「技能 · 扩展」 ② 点「连接器」 ③ 点「+ 添加」 ④ 选「粘贴 JSON 配置」"
+            />
           </li>
           <li>
             <strong>粘贴配置，点「导入」。</strong>
@@ -172,33 +233,57 @@ export default function McpClientGuide({
               '复制配置',
               '整段贴进「通过 JSON 导入」框。这段是千问办公专用的（type 写的是 streamable-http），不要用别的应用的配置。含连接密钥，请勿分享。',
             )}
+            <GuideScreenshot
+              file="qwenwork-02-json-import"
+              width={516}
+              height={302}
+              caption="① 把本页复制的配置粘贴到导入框 ② 点「导入」。图里是示例值。"
+            />
             <details className={styles.copyFallback}>
               <summary>导入报错，或者想一项一项填？</summary>
               <p>
-                「+ 添加」里改选「手动填写配置」：「服务器类型」选 Streamable HTTP / SSE，「服务器名称」填 oc-kindergarten，再按下面填地址和请求头，最后点「添加」。
+                「+ 添加」里改选「手动填写配置」：「服务器类型」选 Streamable HTTP，「服务器名称」填 oc-kindergarten，再按下面填地址和请求头，最后点「添加」。
               </p>
               {renderCopy('服务器地址', endpointUrl, '复制地址', '贴到「服务器地址」。')}
               {renderCopy(
                 '请求头的值',
                 `Bearer ${token}`,
                 '复制请求头的值',
-                '点「+ 添加 Header」，名称填 Authorization，值粘贴这一段。含连接密钥，请勿分享。',
+                '在 Headers 一栏，名称填 Authorization，值粘贴这一段。需要新增一行时，点「+ 添加 Header」。含连接密钥，请勿分享。',
               )}
+              <GuideScreenshot
+                file="qwenwork-03-manual"
+                width={525}
+                height={647}
+                caption="① 选 Streamable HTTP ② 填名称和地址 ③ 填 Authorization 请求头 ④ 点「添加」。图里是示例值。"
+              />
             </details>
           </li>
           <li>
-            <strong>确认连上了。</strong>回到「连接器」→「已安装」，在「自定义」里能看到 oc-kindergarten，开关是打开的；点开它能看到一串工具，就是连上了。幼儿园用的是连接密钥，不会跳出登录授权页。
+            <strong>确认连上了。</strong>回到「连接器」→「我的」（有些版本叫「已安装」）。在「自定义」里找到 oc-kindergarten，确认有绿点且开关已打开。点开连接器名称可以查看工具。
+            <GuideScreenshot
+              file="qwenwork-04-connected"
+              width={946}
+              height={292}
+              caption="① 切换到「我的」 ② 确认 oc-kindergarten 显示绿点、开关已打开"
+            />
           </li>
           <li>
             <strong>新建一个对话，发入园消息。</strong>千问办公要在新对话里才会用上刚加的连接器，别在旧对话里继续问。下面这条消息开头已经点名了连接器，它会自己完成登记，然后回来这里给它起名、选造型。
             {renderCopy('入园消息', qwenOnboardingPrompt, '复制入园消息', '贴到千问办公新对话的输入框并发送。')}
+            <GuideScreenshot
+              file="qwenwork-05-send"
+              width={1226}
+              height={431}
+              caption="① 点「新任务」 ② 粘贴入园消息 ③ 点发送"
+            />
           </li>
           <li className="mcpClientTroubleshoot">
             <details className={styles.copyFallback}>
               <summary>连不上怎么办？</summary>
               <ul>
                 <li>导入时报错：多半是配置没复制完整，或者混进了中文引号。重新点「复制配置」再贴一次，或者改用上面的「手动填写配置」。</li>
-                <li>「已安装」里没有 oc-kindergarten，或者点开看不到工具：在「已安装」里把它删掉，重新导入一次。</li>
+                <li>「我的」里没有 oc-kindergarten，或者点开看不到工具：删除这条连接后重新导入一次。</li>
                 <li>跳出了登录授权页：说明请求头没带上。删掉这一项，用「手动填写配置」重新添加，记得填 Authorization 请求头。</li>
                 <li>对话里它说找不到 oc-kindergarten 或没有这个工具：先确认开关是打开的，再新建一个对话重新发。</li>
                 <li>还是不行：回到这一步点「重新生成连接信息」，删掉旧的连接，用新的配置重新导入。</li>
