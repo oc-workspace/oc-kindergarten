@@ -16,6 +16,8 @@ interface AgentSpeechBubbleProps {
   visibility?: AgentMessageVisibility;
   /** 例如宝宝互动：「🤝 只有双方主人能看到」；不传就按 visibility 显示 */
   scopeLabel?: string;
+  /** 名牌下面有徽章行时，气泡再往上让这么多（CSS 长度，例如 `44px`） */
+  lift?: string;
 }
 
 export default function AgentSpeechBubble({
@@ -26,12 +28,13 @@ export default function AgentSpeechBubble({
   yPercent,
   visibility = 'private',
   scopeLabel: scopeLabelOverride,
+  lift,
 }: AgentSpeechBubbleProps) {
   const isPrivate = visibility === 'private';
   const scopeLabel = scopeLabelOverride ?? (isPrivate ? PRIVATE_BUBBLE_LABEL : PUBLIC_BUBBLE_LABEL);
   const style = {
     left: `clamp(96px, ${xPercent}%, calc(100% - 96px))`,
-    top: `${Math.max(7, yPercent)}%`,
+    top: lift ? `calc(${Math.max(7, yPercent)}% - ${lift})` : `${Math.max(7, yPercent)}%`,
     '--agent-speech-accent': accentColor,
   } as CSSProperties;
 

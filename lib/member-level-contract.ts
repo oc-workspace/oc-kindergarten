@@ -438,17 +438,69 @@ export function isClassroomBadge(value: unknown): value is ClassroomBadge {
 }
 
 /**
+ * 名牌下面的徽章分行（负责人 2026-12-06）：第一行是名牌本身（名字 + AI 应用 logo），
+ * 第二行「园长的宝宝 / 带班老师的宝宝」，第三行宝宝自己的角色（例如「初级小助教」）。没有的行不占位置。
+ */
+export function nameTagBadgeRows(badges: readonly ClassroomBadge[] | null | undefined): ClassroomBadge[][] {
+  if (!badges || badges.length === 0) return [];
+  const owner = badges.filter((badge) => badge.kind === 'principal' || badge.kind === 'teacher');
+  const role = badges.filter((badge) => badge.kind === 'role');
+  return [owner, role].filter((row) => row.length > 0);
+}
+
+/** 名牌徽章设置（园长在后台「宝宝管理」改）：园长的宝宝、老师的宝宝的徽章各自显示不显示。默认都显示。 */
+export interface NameTagBadgeSettings {
+  showPrincipal: boolean;
+  showTeacher: boolean;
+}
+
+export const DEFAULT_NAME_TAG_BADGE_SETTINGS: NameTagBadgeSettings = { showPrincipal: true, showTeacher: true };
+
+export function sanitizeNameTagBadgeSettings(value: unknown): NameTagBadgeSettings {
+  const record = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  return {
+    showPrincipal: record.showPrincipal !== false,
+    showTeacher: record.showTeacher !== false,
+  };
+}
+
+export function parseNameTagBadgeSettingsPatch(
+  input: unknown,
+): { ok: true; value: Partial<NameTagBadgeSettings> } | { ok: false; error: string } {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return { ok: false, error: '请求体必须是对象' };
+  const record = input as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (keys.length === 0 || keys.some((key) => key !== 'showPrincipal' && key !== 'showTeacher')) {
+    return { ok: false, error: '只能修改 showPrincipal 和 showTeacher' };
+  }
+  const value: Partial<NameTagBadgeSettings> = {};
+  for (const key of keys as Array<keyof NameTagBadgeSettings>) {
+    if (typeof record[key] !== 'boolean') return { ok: false, error: `${key} 必须是布尔值` };
+    value[key] = record[key] as boolean;
+  }
+  return { ok: true, value };
+}
+
+/**
  * 教室名牌旁的徽章，方便知道有问题找谁（负责人确认）：
  * - 主人是园长：「🏫 园长的宝宝」；主人是老师：「🍎 带班老师的宝宝」（放在最前面，最显眼）
  * - 不是普通上学的宝宝：宝宝自己的徽章，例如「🧑‍🏫 初级小助教」
- * 家长的普通上学宝宝没有徽章。
+ * 家长的普通上学宝宝没有徽章。园长可以在后台分别关掉「园长的宝宝」「老师的宝宝」两种徽章（settings）。
  */
-export function classroomNameTagBadges(config: TierConfig, baby: TierView | null, owner: TierView | null): ClassroomBadge[] {
+export function classroomNameTagBadges(
+  config: TierConfig,
+  baby: TierView | null,
+  owner: TierView | null,
+  settings: NameTagBadgeSettings = DEFAULT_NAME_TAG_BADGE_SETTINGS,
+): ClassroomBadge[] {
   const badges: ClassroomBadge[] = [];
   if (owner && owner.scope === 'user') {
     const icon = owner.groupIcon ? `${owner.groupIcon} ` : '';
-    if (owner.groupKey === PRINCIPAL_GROUP_KEY) badges.push({ kind: 'principal', text: `${icon}${owner.groupLabel}的宝宝` });
-    else if (owner.groupKey === TEACHER_GROUP_KEY) badges.push({ kind: 'teacher', text: `${icon}${owner.levelLabel}的宝宝` });
+    if (owner.groupKey === PRINCIPAL_GROUP_KEY) {
+      if (settings.showPrincipal) badges.push({ kind: 'principal', text: `${icon}${owner.groupLabel}的宝宝` });
+    } else if (owner.groupKey === TEACHER_GROUP_KEY) {
+      if (settings.showTeacher) badges.push({ kind: 'teacher', text: `${icon}${owner.levelLabel}的宝宝` });
+    }
   }
   const babyBadge = classroomBabyBadge(config, baby);
   if (babyBadge) badges.push({ kind: 'role', text: babyBadge });

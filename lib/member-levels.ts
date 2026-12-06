@@ -11,7 +11,10 @@ import {
   characterLockLabel,
   TEACHER_GROUP_KEY,
   classroomNameTagBadges,
+  DEFAULT_NAME_TAG_BADGE_SETTINGS,
+  sanitizeNameTagBadgeSettings,
   type ClassroomBadge,
+  type NameTagBadgeSettings,
   defaultLevel,
   defaultTierRef,
   findGroup,
@@ -44,6 +47,7 @@ import {
   memberTierGroups,
   memberTierLevels,
   parentUsers,
+  classroomSettings,
 } from './db/schema';
 
 // 等级系统（服务端）：读分组和等级配置、给人和宝宝设等级、后台「等级设置」、宝宝形象开放规则。
@@ -235,9 +239,32 @@ export async function applyBabyGroupChoice(parentUserId: string, enrollmentId: s
 
 // ---------- 教室：名牌旁的宝宝徽章（只给不是默认分组的宝宝，例如小助教） ----------
 
+const NAME_TAG_BADGE_SETTINGS_KEY = 'nameTagBadges';
+
+export async function getNameTagBadgeSettings(): Promise<NameTagBadgeSettings> {
+  const { database } = getDatabaseClient();
+  const [row] = await database
+    .select({ value: classroomSettings.value })
+    .from(classroomSettings)
+    .where(eq(classroomSettings.key, NAME_TAG_BADGE_SETTINGS_KEY))
+    .limit(1);
+  return row ? sanitizeNameTagBadgeSettings(row.value) : { ...DEFAULT_NAME_TAG_BADGE_SETTINGS };
+}
+
+/** 只给管理员接口调用 */
+export async function updateNameTagBadgeSettings(patch: Partial<NameTagBadgeSettings>): Promise<NameTagBadgeSettings> {
+  const next = sanitizeNameTagBadgeSettings({ ...(await getNameTagBadgeSettings()), ...patch });
+  const { database } = getDatabaseClient();
+  await database
+    .insert(classroomSettings)
+    .values({ key: NAME_TAG_BADGE_SETTINGS_KEY, value: next })
+    .onConflictDoUpdate({ target: classroomSettings.key, set: { value: next, updatedAt: new Date() } });
+  return next;
+}
+
 export async function listClassroomBabyBadges(): Promise<Record<string, ClassroomBadge[]>> {
   const { database } = getDatabaseClient();
-  const config = await loadTierConfig();
+  const [config, settings] = await Promise.all([loadTierConfig(), getNameTagBadgeSettings()]);
   const defaultKey = defaultTierRef(config, 'baby')?.groupKey ?? '';
   const rows = await database
     .select({
@@ -263,7 +290,7 @@ export async function listClassroomBabyBadges(): Promise<Record<string, Classroo
     const owner = row.ownerGroup && row.ownerLevelId
       ? resolveTier(config, 'user', { groupKey: row.ownerGroup, levelId: row.ownerLevelId })
       : null;
-    const list = classroomNameTagBadges(config, resolveTier(config, 'baby', row), owner);
+    const list = classroomNameTagBadges(config, resolveTier(config, 'baby', row), owner, settings);
     if (list.length > 0) badges[row.agentId] = list;
   }
   return badges;

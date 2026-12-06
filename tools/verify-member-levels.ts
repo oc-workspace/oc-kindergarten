@@ -11,6 +11,9 @@ import {
   characterLockLabel,
   classroomBabyBadge,
   classroomNameTagBadges,
+  nameTagBadgeRows,
+  parseNameTagBadgeSettingsPatch,
+  sanitizeNameTagBadgeSettings,
   isClassroomBadge,
   defaultTierRef,
   ownerBabyGroupChoiceError,
@@ -195,6 +198,35 @@ assert.equal(classroomBabyBadge(seed, null), null);
   assert.deepEqual(classroomNameTagBadges(seed, helper, parentOwner), [{ kind: 'role', text: '🧑‍🏫 初级小助教' }]);
   assert.deepEqual(classroomNameTagBadges(seed, classBaby, parentOwner), []);
   assert.deepEqual(classroomNameTagBadges(seed, classBaby, null), []);
+  // 园长可以在后台分别关掉「园长的宝宝」「老师的宝宝」徽章；宝宝自己的角色徽章不受影响
+  const hidePrincipal = { showPrincipal: false, showTeacher: true };
+  const hideTeacher = { showPrincipal: true, showTeacher: false };
+  assert.deepEqual(classroomNameTagBadges(seed, classBaby, principalOwner, hidePrincipal), []);
+  assert.deepEqual(classroomNameTagBadges(seed, classBaby, teacherOwner, hidePrincipal), [{ kind: 'teacher', text: '🍎 带班老师的宝宝' }]);
+  assert.deepEqual(classroomNameTagBadges(seed, classBaby, teacherOwner, hideTeacher), []);
+  assert.deepEqual(classroomNameTagBadges(seed, classBaby, principalOwner, hideTeacher), [{ kind: 'principal', text: '🏫 园长的宝宝' }]);
+  assert.deepEqual(classroomNameTagBadges(seed, helper, teacherOwner, hideTeacher), [{ kind: 'role', text: '🧑‍🏫 初级小助教' }]);
+  assert.deepEqual(sanitizeNameTagBadgeSettings(undefined), { showPrincipal: true, showTeacher: true }, '默认都显示');
+  assert.deepEqual(sanitizeNameTagBadgeSettings({ showTeacher: false }), { showPrincipal: true, showTeacher: false });
+  assert.deepEqual(parseNameTagBadgeSettingsPatch({ showPrincipal: false }), { ok: true, value: { showPrincipal: false } });
+  assert.equal(parseNameTagBadgeSettingsPatch({ showPrincipal: 'no' }).ok, false);
+  assert.equal(parseNameTagBadgeSettingsPatch({ other: true }).ok, false);
+  assert.equal(parseNameTagBadgeSettingsPatch({}).ok, false);
+  assert.match(readFileSync('app/admin/babies/page.tsx', 'utf8'), /<AdminNameTagBadgeSettings \/>/);
+  // 名牌分行：第二行园长 / 老师的宝宝，第三行宝宝自己的角色；没有的行不占位置
+  const principalBadge = { kind: 'principal' as const, text: '🏫 园长的宝宝' };
+  const roleBadge = { kind: 'role' as const, text: '🧑‍🏫 初级小助教' };
+  assert.deepEqual(nameTagBadgeRows([roleBadge, principalBadge]), [[principalBadge], [roleBadge]]);
+  assert.deepEqual(nameTagBadgeRows([roleBadge]), [[roleBadge]]);
+  assert.deepEqual(nameTagBadgeRows([principalBadge]), [[principalBadge]]);
+  assert.deepEqual(nameTagBadgeRows([]), []);
+  assert.deepEqual(nameTagBadgeRows(undefined), []);
+  const sim = readFileSync('components/ClassroomSimulation.tsx', 'utf8');
+  assert.match(sim, /drawRoleBadgeRows\(tagContext, tagLayout, badgeRows\)/);
+  assert.match(sim, /y: layout\.y - lift,/, '点抬高后的名牌也能选中宝宝');
+  assert.match(readFileSync('components/Classroom3DCanvas.tsx', 'utf8'), /className="classroom3DNameTagStack"/);
+  assert.match(readFileSync('app/api/admin/name-tag-badges/route.ts', 'utf8'), /guardAdminRequest\(request, \{ mutation: true \}\)/);
+  assert.match(readFileSync('lib/member-levels.ts', 'utf8'), /classroomNameTagBadges\(config, resolveTier\(config, 'baby', row\), owner, settings\)/);
   assert.equal(isClassroomBadge({ kind: 'teacher', text: 'x' }), true);
   assert.equal(isClassroomBadge({ kind: 'vip', text: 'x' }), false);
   assert.equal(isClassroomBadge({ kind: 'role', text: ' ' }), false);

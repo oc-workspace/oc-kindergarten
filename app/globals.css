@@ -9946,3 +9946,29 @@ html[data-embedded='1'] .learnTopbarClassroom {
 .learnRecommend p {
   margin: 0;
 }
+
+/* 名牌分行（负责人 2026-12-06）：第一行名字 + AI 应用 logo，第二行园长 / 老师的宝宝，第三行宝宝自己的角色。
+   整叠以底部中间对准宝宝头顶，名牌大小设置一起缩放。 */
+.classroom3DNameTagStack {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transform: translate(-50%, -100%) scale(var(--ui-nametag-3d-scale, 1));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.classroom3DNameTagStack > .classroom3DNameTag {
+  position: relative;
+  transform: none;
+  pointer-events: auto;
+}
+
+.classroom3DNameTagStack > .classroom3DNameTagRoles {
+  position: static;
+  transform: none;
+  display: inline-flex;
+  gap: 4px;
+}

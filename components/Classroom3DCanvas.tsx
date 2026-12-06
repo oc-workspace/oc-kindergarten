@@ -9,7 +9,13 @@ import {
   useState,
 } from 'react';
 import * as THREE from 'three';
-import type { ClassroomBadge } from '@/lib/member-level-contract';
+import { nameTagBadgeRows, type ClassroomBadge } from '@/lib/member-level-contract';
+
+/** 3D 名牌每多一行徽章，头顶气泡再往上让这么多（跟着「界面设置」里的名牌大小缩放） */
+const NAME_TAG_3D_BADGE_ROW_PX = 22;
+function nameTag3DBadgeLift(rows: number): string | undefined {
+  return rows > 0 ? `${rows * NAME_TAG_3D_BADGE_ROW_PX}px * var(--ui-nametag-3d-scale, 1)` : undefined;
+}
 import {
   UI_SETTINGS_EVENT,
   UI_SETTINGS_STORAGE_KEY,
@@ -2470,12 +2476,15 @@ export default function Classroom3DCanvas({
           </a>
         ))}
         {overlays.map((item) => (
+          // 名牌分行：第一行名字 + AI 应用 logo，第二行园长 / 老师的宝宝，第三行宝宝自己的角色
           <div
             key={item.id}
-            className={`classroom3DNameTag ${item.selected ? 'isSelected' : ''} ${item.controlled ? 'isControlled' : ''} ${agentRoleBadges[item.id]?.length ? 'hasRoleBadge' : ''}`}
+            className="classroom3DNameTagStack"
+            style={{ left: `${item.xPercent}%`, top: `${item.yPercent}%` }}
+          >
+          <div
+            className={`classroom3DNameTag ${item.selected ? 'isSelected' : ''} ${item.controlled ? 'isControlled' : ''}`}
             style={{
-              left: `${item.xPercent}%`,
-              top: `${item.yPercent}%`,
               // 自己的宝宝名牌有宝宝颜色的描边，别人的宝宝没有，方便一眼区分
               borderColor: item.owned || item.id === '__visitor_roamer__' ? item.color : 'transparent',
             }}
@@ -2497,20 +2506,21 @@ export default function Classroom3DCanvas({
               />
             ) : null}
             <span className="classroom3DNameTagText">{item.controlled && item.id !== '__visitor_roamer__' ? `${item.name} · 操控中` : item.name}</span>
-            {agentRoleBadges[item.id]?.length ? (
-              <span className="classroom3DNameTagRoles">
-                {agentRoleBadges[item.id]!.map((badge) => (
-                  <span key={`${badge.kind}:${badge.text}`} className={`classroom3DNameTagRole is-${badge.kind}`}>
-                    {badge.text}
-                  </span>
-                ))}
-              </span>
-            ) : null}
             {(agentUnread[item.id] ?? 0) > 0 ? (
               <span className="classroom3DNameTagBadge" aria-label={`${agentUnread[item.id]} 条新动态`}>
                 {(agentUnread[item.id] ?? 0) > 9 ? '9+' : agentUnread[item.id]}
               </span>
             ) : null}
+          </div>
+            {nameTagBadgeRows(agentRoleBadges[item.id]).map((row) => (
+              <span key={row[0]!.kind} className="classroom3DNameTagRoles">
+                {row.map((badge) => (
+                  <span key={`${badge.kind}:${badge.text}`} className={`classroom3DNameTagRole is-${badge.kind}`}>
+                    {badge.text}
+                  </span>
+                ))}
+              </span>
+            ))}
           </div>
         ))}
         {overlays.flatMap((item) => {
@@ -2523,6 +2533,7 @@ export default function Classroom3DCanvas({
               accentColor={item.color}
               xPercent={item.xPercent}
               yPercent={Math.max(10, item.yPercent - 9)}
+              lift={nameTag3DBadgeLift(nameTagBadgeRows(agentRoleBadges[item.id]).length)}
               visibility={item.speech.visibility}
               scopeLabel={item.speech.scopeLabel}
             />,

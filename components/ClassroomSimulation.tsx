@@ -146,6 +146,7 @@ import {
   isClassroomBadge,
   type ClassroomBadge,
   type ClassroomBadgeKind,
+  nameTagBadgeRows,
 } from '@/lib/member-level-contract';
 import {
   UI_SETTINGS_EVENT,
@@ -661,6 +662,8 @@ function drawAgentNameTag(
   layout = agentNameTagLayout(context, agent, icon),
   /** 自己的宝宝名牌有宝宝颜色的描边，别人的宝宝没有，方便一眼区分 */
   outlined = true,
+  /** 名牌下面还有徽章行时不画指向头顶的小三角（徽章行紧贴在头顶上） */
+  withPointer = true,
 ) {
   context.save();
   context.font = NAME_TAG_FONT;
@@ -676,13 +679,15 @@ function drawAgentNameTag(
   context.fill();
   if (outlined) context.stroke();
 
-  context.beginPath();
-  context.moveTo(pointerX - 3, y + NAME_TAG_HEIGHT - 1);
-  context.lineTo(pointerX, y + NAME_TAG_HEIGHT + 2);
-  context.lineTo(pointerX + 3, y + NAME_TAG_HEIGHT - 1);
-  context.closePath();
-  context.fill();
-  if (outlined) context.stroke();
+  if (withPointer) {
+    context.beginPath();
+    context.moveTo(pointerX - 3, y + NAME_TAG_HEIGHT - 1);
+    context.lineTo(pointerX, y + NAME_TAG_HEIGHT + 2);
+    context.lineTo(pointerX + 3, y + NAME_TAG_HEIGHT - 1);
+    context.closePath();
+    context.fill();
+    if (outlined) context.stroke();
+  }
 
   const iconSpace = icon ? NAME_TAG_ICON_SIZE + NAME_TAG_ICON_GAP : 0;
   if (icon) {
@@ -737,41 +742,56 @@ const ROLE_BADGE_COLORS: Record<ClassroomBadgeKind, { fill: string; stroke: stri
   role: { fill: '#ffe08a', stroke: '#d99a1e', text: '#6b4200' },
 };
 
-/** 名牌边框外面右边的徽章（园长 / 老师的宝宝、小助教等）；右边放不下就放左边。家长的普通上学宝宝没有。 */
-function drawRoleBadges(
+/** 名牌下面每行徽章的高度和行距（世界坐标） */
+const NAME_TAG_BADGE_ROW_HEIGHT = 12;
+const NAME_TAG_BADGE_ROW_GAP = 2;
+
+/** 名牌下面有几行徽章，名牌就往上抬多少，整叠的底仍然贴着宝宝头顶 */
+function nameTagBadgeLift(rows: number): number {
+  return rows * (NAME_TAG_BADGE_ROW_HEIGHT + NAME_TAG_BADGE_ROW_GAP);
+}
+
+/**
+ * 名牌下面的徽章行（负责人 2026-12-06）：第二行「园长的宝宝 / 带班老师的宝宝」，第三行宝宝自己的角色（例如小助教）。
+ * 每行以名牌中间为中心，超出教室边缘时往里挪。家长的普通上学宝宝没有。
+ */
+function drawRoleBadgeRows(
   context: CanvasRenderingContext2D,
-  layout: AgentNameTagLayout,
-  badges: ClassroomBadge[] | undefined,
+  tagLayout: AgentNameTagLayout,
+  rows: ClassroomBadge[][],
 ) {
-  if (!badges || badges.length === 0) return;
+  if (rows.length === 0) return;
   context.save();
   context.font = NAME_TAG_ROLE_FONT;
-  const height = NAME_TAG_HEIGHT - 1;
+  const height = NAME_TAG_BADGE_ROW_HEIGHT;
   const gap = 3;
-  const widths = badges.map((badge) => Math.ceil(context.measureText(badge.text).width) + 10);
-  const total = widths.reduce((sum, width) => sum + width, 0) + gap * (badges.length - 1);
-  let x = layout.x + layout.width + gap;
-  if (x + total > WORLD_SIZE.width - 2) x = layout.x - gap - total;
-  const y = layout.y + (NAME_TAG_HEIGHT - height) / 2;
-  badges.forEach((badge, index) => {
-    const width = widths[index]!;
-    const colors = ROLE_BADGE_COLORS[badge.kind];
-    context.shadowColor = 'rgba(23, 50, 74, 0.35)';
-    context.shadowBlur = 3;
-    context.shadowOffsetY = 1;
-    context.fillStyle = colors.fill;
-    context.beginPath();
-    context.roundRect(x + 0.5, y + 0.5, width - 1, height - 1, height / 2);
-    context.fill();
-    context.shadowColor = 'transparent';
-    context.strokeStyle = colors.stroke;
-    context.lineWidth = 1.2;
-    context.stroke();
-    context.fillStyle = colors.text;
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.fillText(badge.text, x + width / 2, y + height / 2 + 0.5);
-    x += width + gap;
+  const centerX = tagLayout.x + tagLayout.width / 2;
+  rows.forEach((row, rowIndex) => {
+    const widths = row.map((badge) => Math.ceil(context.measureText(badge.text).width) + 10);
+    const total = widths.reduce((sum, width) => sum + width, 0) + gap * (row.length - 1);
+    let x = Math.round(centerX - total / 2);
+    x = Math.max(NAME_TAG_EDGE_MARGIN, Math.min(WORLD_SIZE.width - NAME_TAG_EDGE_MARGIN - total, x));
+    const y = tagLayout.y + NAME_TAG_HEIGHT + NAME_TAG_BADGE_ROW_GAP + rowIndex * (height + NAME_TAG_BADGE_ROW_GAP);
+    row.forEach((badge, index) => {
+      const width = widths[index]!;
+      const colors = ROLE_BADGE_COLORS[badge.kind];
+      context.shadowColor = 'rgba(23, 50, 74, 0.35)';
+      context.shadowBlur = 3;
+      context.shadowOffsetY = 1;
+      context.fillStyle = colors.fill;
+      context.beginPath();
+      context.roundRect(x + 0.5, y + 0.5, width - 1, height - 1, height / 2);
+      context.fill();
+      context.shadowColor = 'transparent';
+      context.strokeStyle = colors.stroke;
+      context.lineWidth = 1.2;
+      context.stroke();
+      context.fillStyle = colors.text;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(badge.text, x + width / 2, y + height / 2 + 0.5);
+      x += width + gap;
+    });
   });
   context.restore();
 }
@@ -3356,10 +3376,13 @@ export default function ClassroomSimulation({
             ? agent
             : { ...agent, name: tagName };
         const layout = agentNameTagLayout(tagContext, tagAgent, icon);
+        // 有徽章行时名牌往上抬，徽章行在名牌下面；缩放仍以原来名牌的小三角尖（宝宝头顶）为中心
+        const badgeRows = nameTagBadgeRows(agentRoleBadgesRef.current[agent.id]);
+        const tagLayout = badgeRows.length > 0 ? { ...layout, y: layout.y - nameTagBadgeLift(badgeRows.length) } : layout;
         withNameTagScale(tagContext, layout, nameTag2DScaleRef.current, () => {
-          drawAgentNameTag(tagContext, tagAgent, icon, layout, ownedAgentIdsRef.current.has(agent.id));
-          drawRoleBadges(tagContext, layout, agentRoleBadgesRef.current[agent.id]);
-          drawUnreadBadge(tagContext, layout, unreadCountsRef.current[agent.id] ?? 0);
+          drawAgentNameTag(tagContext, tagAgent, icon, tagLayout, ownedAgentIdsRef.current.has(agent.id), badgeRows.length === 0);
+          drawRoleBadgeRows(tagContext, tagLayout, badgeRows);
+          drawUnreadBadge(tagContext, tagLayout, unreadCountsRef.current[agent.id] ?? 0);
         });
       }
       if (roam2DRef.current.active) {
@@ -3986,13 +4009,15 @@ export default function ClassroomSimulation({
           agent,
           brandImage(agentBrandsRef.current[agent.id]),
         );
+        // 名牌下面有徽章行时名牌被抬高了：点名牌或徽章都算点到这只宝宝
+        const lift = nameTagBadgeLift(nameTagBadgeRows(agentRoleBadgesRef.current[agent.id]).length);
         return {
           agentId: agent.id,
           bounds: {
             x: layout.x,
-            y: layout.y,
+            y: layout.y - lift,
             width: layout.width,
-            height: NAME_TAG_HEIGHT + 2,
+            height: NAME_TAG_HEIGHT + 2 + lift,
           },
         } satisfies SceneAgentHitLayer;
       }),
@@ -4599,7 +4624,13 @@ export default function ClassroomSimulation({
                       scopeLabel={speech.scopeLabel}
                       accentColor={agent.color}
                       xPercent={(agent.x / WORLD_SIZE.width) * 100}
-                      yPercent={((agent.y - 86) / WORLD_SIZE.height) * 100}
+                      yPercent={
+                        ((agent.y -
+                          86 -
+                          nameTagBadgeLift(nameTagBadgeRows(agentRoleBadges[agent.id]).length) * nameTag2DScaleRef.current) /
+                          WORLD_SIZE.height) *
+                        100
+                      }
                     />,
                   ];
                 })}

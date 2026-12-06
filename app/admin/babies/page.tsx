@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 
 import AdminBabyBoard from '@/components/AdminBabyBoard';
 import AdminInteractionSettings from '@/components/AdminInteractionSettings';
+import AdminNameTagBadgeSettings from '@/components/AdminNameTagBadgeSettings';
 import AdminNav from '@/components/AdminNav';
 import { ADMIN_SESSION_COOKIE, isAdminSession } from '@/lib/admin-session';
 
@@ -16,6 +17,7 @@ export default function AdminBabyBoardPage() {
       {isAdmin ? (
         <>
           <AdminInteractionSettings />
+          <AdminNameTagBadgeSettings />
           <AdminBabyBoard />
         </>
       ) : (
