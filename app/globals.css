@@ -8605,3 +8605,167 @@ html[data-embedded='1'] .learnTopbarClassroom {
   border-color: #297db6;
   background: #e8f3fb;
 }
+
+/* 3D 名牌边框外面右边的宝宝徽章（小助教等，普通「上学」的宝宝没有） */
+.classroom3DNameTag.hasRoleBadge {
+  overflow: visible;
+}
+
+.classroom3DNameTag.hasRoleBadge > .classroom3DNameTagText {
+  display: inline-block;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.classroom3DNameTagRole {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 5px);
+  transform: translateY(-50%);
+  padding: 0 6px;
+  border: 1px solid #d99a1e;
+  border-radius: 999px;
+  background: rgba(255, 246, 214, 0.96);
+  box-shadow: 0 2px 6px rgba(23, 50, 74, 0.14);
+  color: #6b4200;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 入园页 / 家长页「角色/职责」下拉框下面的说明 */
+.babyRoleHint {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted, #5b6b7a);
+  font-size: 12px;
+}
+
+/* 后台：用户管理 / 宝宝管理 / 等级设置 */
+.adminTierNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.adminTierNav strong {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e8f3fb;
+}
+
+.adminTierAssign,
+.adminTierPicker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.adminCharacterGroup {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.adminTierColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 18px;
+}
+
+.adminTierGroups,
+.adminTierLevels {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adminTierGroup {
+  padding: 12px;
+  border: 1px solid #d6e2ec;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.adminTierGroup.is-archived,
+.adminTierLevel.is-archived {
+  opacity: 0.6;
+}
+
+.adminTierGroupHead,
+.adminTierFields,
+.adminTierActions,
+.adminTierLevel,
+.adminTierAdd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.adminTierGroupHead small,
+.adminTierLevel small {
+  color: #5b6b7a;
+}
+
+.adminTierFields,
+.adminTierActions,
+.adminTierLevels,
+.adminTierAdd {
+  margin-top: 8px;
+}
+
+.adminTierFields label,
+.adminTierInline {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.adminTierWide input {
+  min-width: 220px;
+}
+
+.adminTierIcon {
+  width: 3.5em;
+}
+
+.adminTierPrice {
+  width: 5.5em;
+}
+
+.adminTierLevel {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #f6f9fc;
+}
+
+.adminTierBadgePreview {
+  min-width: 8em;
+  font-weight: 700;
+}
+
+.adminTierTag {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #e8f3fb;
+  color: #12384d;
+  font-size: 12px;
+}
+
+.adminTierNewGroup {
+  padding: 10px;
+  border: 1px dashed #b8c9d8;
+  border-radius: 12px;
+}

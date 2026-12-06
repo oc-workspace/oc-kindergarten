@@ -684,6 +684,37 @@ function withNameTagScale(
   context.restore();
 }
 
+const NAME_TAG_ROLE_FONT = '800 7px ui-sans-serif, system-ui, sans-serif';
+
+/** 名牌边框外面右边的宝宝徽章（例如「🧑‍🏫 初级小助教」）；右边放不下就放左边。普通「上学」的宝宝没有。 */
+function drawRoleBadge(
+  context: CanvasRenderingContext2D,
+  layout: AgentNameTagLayout,
+  badge: string | undefined,
+) {
+  if (!badge) return;
+  context.save();
+  context.font = NAME_TAG_ROLE_FONT;
+  const height = NAME_TAG_HEIGHT - 4;
+  const width = Math.ceil(context.measureText(badge).width) + 8;
+  const gap = 3;
+  let x = layout.x + layout.width + gap;
+  if (x + width > WORLD_SIZE.width - 2) x = layout.x - gap - width;
+  const y = layout.y + (NAME_TAG_HEIGHT - height) / 2;
+  context.fillStyle = 'rgba(255, 246, 214, 0.96)';
+  context.strokeStyle = '#d99a1e';
+  context.lineWidth = 1;
+  context.beginPath();
+  context.roundRect(x + 0.5, y + 0.5, width - 1, height - 1, height / 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = '#6b4200';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(badge, x + width / 2, y + height / 2 + 0.5);
+  context.restore();
+}
+
 const NAME_TAG_BADGE_FONT = '800 7px ui-sans-serif, system-ui, sans-serif';
 
 /** 名牌右上角的红色未读数：宝宝说了话但主人还没在「最近动态」里看过。 */
@@ -1214,6 +1245,9 @@ export default function ClassroomSimulation({
   const [profilesReady, setProfilesReady] = useState(false);
   const agentBrandsRef = useRef<Record<string, AgentBrand>>({});
   const [agentBrands, setAgentBrands] = useState<Record<string, AgentBrand>>({});
+  // 不是普通「上学」的宝宝（例如小助教）的徽章，名牌旁边显示，方便知道有问题找谁
+  const agentRoleBadgesRef = useRef<Record<string, string>>({});
+  const [agentRoleBadges, setAgentRoleBadges] = useState<Record<string, string>>({});
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
@@ -3107,6 +3141,7 @@ export default function ClassroomSimulation({
         const layout = agentNameTagLayout(tagContext, tagAgent, icon);
         withNameTagScale(tagContext, layout, nameTag2DScaleRef.current, () => {
           drawAgentNameTag(tagContext, tagAgent, icon, layout, ownedAgentIdsRef.current.has(agent.id));
+          drawRoleBadge(tagContext, layout, agentRoleBadgesRef.current[agent.id]);
           drawUnreadBadge(tagContext, layout, unreadCountsRef.current[agent.id] ?? 0);
         });
       }
@@ -3669,7 +3704,7 @@ export default function ClassroomSimulation({
     let cancelled = false;
     void fetch('/api/classroom/agent-brands', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { brands?: Record<string, unknown> } | null) => {
+      .then((payload: { brands?: Record<string, unknown>; badges?: Record<string, unknown> } | null) => {
         if (cancelled || !payload?.brands || typeof payload.brands !== 'object') return;
         const next: Record<string, AgentBrand> = {};
         for (const [agentId, brand] of Object.entries(payload.brands)) {
@@ -3677,6 +3712,14 @@ export default function ClassroomSimulation({
         }
         agentBrandsRef.current = next;
         setAgentBrands(next);
+        const badges: Record<string, string> = {};
+        if (payload.badges && typeof payload.badges === 'object') {
+          for (const [agentId, badge] of Object.entries(payload.badges)) {
+            if (typeof badge === 'string' && badge.trim()) badges[agentId] = Array.from(badge.trim()).slice(0, 16).join('');
+          }
+        }
+        agentRoleBadgesRef.current = badges;
+        setAgentRoleBadges(badges);
       })
       .catch(() => undefined);
     return () => {
@@ -3997,6 +4040,8 @@ export default function ClassroomSimulation({
             <a className="parentEntryLink" href="/admin/feedback">家长反馈</a>
             <a className="parentEntryLink" href="/admin/courses">课程管理</a>
             <a className="parentEntryLink" href="/admin/users">用户管理</a>
+            <a className="parentEntryLink" href="/admin/babies">宝宝管理</a>
+            <a className="parentEntryLink" href="/admin/tiers">等级设置</a>
             <a className="parentEntryLink" href="/">返回教室</a>
           </nav>
         </header>
@@ -4459,6 +4504,7 @@ export default function ClassroomSimulation({
               agentSpeech={agentSpeech}
               canInteractProps={isAdmin && adminPanelOpen && presenceTransition === null}
               agentBrands={agentBrands}
+              agentRoleBadges={agentRoleBadges}
               onOpenZone={openZone}
               onSelectAgent={handleSelectAgentById}
               agentUnread={unreadCounts}

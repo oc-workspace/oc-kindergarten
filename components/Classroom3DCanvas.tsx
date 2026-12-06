@@ -177,6 +177,8 @@ interface Classroom3DCanvasProps {
   canInteractProps: boolean;
   /** 宝宝 → Agent 品牌，用来在名牌前显示 logo */
   agentBrands?: Record<string, AgentBrand>;
+  /** 不是普通「上学」的宝宝（例如小助教）的徽章，显示在名牌边框外面 */
+  agentRoleBadges?: Record<string, string>;
   /** 宝宝 → 还没看的新消息数，显示在名牌上 */
   agentUnread?: Record<string, number>;
   /** 点书架、写画桌或标识牌：让宝宝走过去并打开对应面板 */
@@ -690,6 +692,7 @@ export default function Classroom3DCanvas({
   agentSpeech,
   canInteractProps,
   agentBrands = {},
+  agentRoleBadges = {},
   agentUnread = {},
   onOpenZone,
   onSelectAgent,
@@ -2458,7 +2461,7 @@ export default function Classroom3DCanvas({
         {overlays.map((item) => (
           <div
             key={item.id}
-            className={`classroom3DNameTag ${item.selected ? 'isSelected' : ''} ${item.controlled ? 'isControlled' : ''}`}
+            className={`classroom3DNameTag ${item.selected ? 'isSelected' : ''} ${item.controlled ? 'isControlled' : ''} ${agentRoleBadges[item.id] ? 'hasRoleBadge' : ''}`}
             style={{
               left: `${item.xPercent}%`,
               top: `${item.yPercent}%`,
@@ -2482,7 +2485,8 @@ export default function Classroom3DCanvas({
                 height={14}
               />
             ) : null}
-            <span>{item.controlled && item.id !== '__visitor_roamer__' ? `${item.name} · 操控中` : item.name}</span>
+            <span className="classroom3DNameTagText">{item.controlled && item.id !== '__visitor_roamer__' ? `${item.name} · 操控中` : item.name}</span>
+            {agentRoleBadges[item.id] ? <span className="classroom3DNameTagRole">{agentRoleBadges[item.id]}</span> : null}
             {(agentUnread[item.id] ?? 0) > 0 ? (
               <span className="classroom3DNameTagBadge" aria-label={`${agentUnread[item.id]} 条新动态`}>
                 {(agentUnread[item.id] ?? 0) > 9 ? '9+' : agentUnread[item.id]}

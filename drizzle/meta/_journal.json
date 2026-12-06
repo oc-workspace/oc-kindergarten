@@ -127,6 +127,20 @@
       "when": 1796540578614,
       "tag": "0017_member_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796547206979,
+      "tag": "0018_tier_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796547226500,
+      "tag": "0019_tier_groups_cleanup",
+      "breakpoints": true
     }
   ]
 }

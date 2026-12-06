@@ -2,6 +2,7 @@ import {
   bigint,
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -19,6 +20,68 @@ export const agentProfileRevisionSequence = pgSequence(
   { startWith: 1 },
 );
 
+// 等级系统（docs/product/tier-system-plan.md）：用户（园长 / 老师 / 家长）和宝宝（上学 / 小助教）两套分组，
+// 分组名、图标、等级名和等级数量都在后台改。人和宝宝按等级 id 记，改名、调顺序不影响已有的人和宝宝。
+// 新用户 / 新宝宝的默认分组和默认等级由数据库函数 member_tier_default_group / member_tier_default_level 给出。
+export const memberTierGroups = pgTable(
+  'member_tier_groups',
+  {
+    key: text('key').primaryKey(),
+    scope: text('scope').notNull(),
+    label: text('label').notNull(),
+    icon: text('icon').notNull().default(''),
+    description: text('description').notNull().default(''),
+    // 只给宝宝分组用：徽章 = 图标 + 等级名 + 后缀，例如「🎒 托班宝宝」
+    levelSuffix: text('level_suffix'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    // 园长分组：最高权限，不能停用、删除
+    isSystem: boolean('is_system').notNull().default(false),
+    // 每个 scope 恰好一个默认分组（用户 parent，宝宝 class）
+    isDefault: boolean('is_default').notNull().default(false),
+    // 预留：家长可以在入园页 / 家长页「角色/职责」下拉框里自己选这个宝宝分组（现在都是 false，只有管理员能改）
+    userSelectable: boolean('user_selectable').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('member_tier_groups_default_uq').on(table.scope).where(sql`${table.isDefault}`),
+    index('member_tier_groups_scope_idx').on(table.scope, table.sortOrder),
+    check('member_tier_groups_scope_check', sql`${table.scope} in ('user', 'baby')`),
+    check('member_tier_groups_system_active_check', sql`not (${table.isSystem} and ${table.archivedAt} is not null)`),
+    check('member_tier_groups_default_active_check', sql`not (${table.isDefault} and ${table.archivedAt} is not null)`),
+  ],
+);
+
+export const memberTierLevels = pgTable(
+  'member_tier_levels',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    groupKey: text('group_key')
+      .notNull()
+      .references(() => memberTierGroups.key),
+    label: text('label').notNull(),
+    // 同一分组内的顺序，「最低等级」比较用它
+    sortOrder: integer('sort_order').notNull().default(0),
+    // 每个分组一个默认等级，新人或新宝宝进这个分组时用
+    isDefault: boolean('is_default').notNull().default(false),
+    // 预留给充值升级，先只存不接支付
+    isFree: boolean('is_free').notNull().default(true),
+    upgradePriceCents: integer('upgrade_price_cents'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (table) => [
+    // 让人 / 宝宝 / 形象规则可以用（分组, 等级）复合外键，保证等级属于这个分组
+    uniqueIndex('member_tier_levels_group_id_uq').on(table.groupKey, table.id),
+    uniqueIndex('member_tier_levels_default_uq').on(table.groupKey).where(sql`${table.isDefault}`),
+    index('member_tier_levels_group_idx').on(table.groupKey, table.sortOrder),
+    check('member_tier_levels_price_check', sql`${table.upgradePriceCents} is null or ${table.upgradePriceCents} >= 0`),
+    check('member_tier_levels_default_active_check', sql`not (${table.isDefault} and ${table.archivedAt} is not null)`),
+  ],
+);
+
 export const parentUsers = pgTable(
   'parent_users',
   {
@@ -30,9 +93,9 @@ export const parentUsers = pgTable(
     avatarUrl: text('avatar_url'),
     timezone: text('timezone'),
     language: text('language'),
-    // 用户组：园长（总管理员）/ 老师（管理员）/ 学员（普通用户）；等级见 lib/member-level-contract.ts
-    memberGroup: text('member_group').notNull().default('student'),
-    memberLevel: integer('member_level').notNull().default(1),
+    // 用户分组（园长 / 老师 / 家长……，scope = user）和等级 id，见 member_tier_groups / member_tier_levels
+    memberGroup: text('member_group').notNull().default(sql`member_tier_default_group('user')`),
+    memberLevelId: uuid('member_level_id').notNull().default(sql`member_tier_default_level('user')`),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -42,11 +105,11 @@ export const parentUsers = pgTable(
       table.oidcSubject,
     ),
     index('parent_users_member_group_idx').on(table.memberGroup),
-    check(
-      'parent_users_member_group_check',
-      sql`${table.memberGroup} in ('principal', 'teacher', 'student')`,
-    ),
-    check('parent_users_member_level_check', sql`${table.memberLevel} between 1 and 9`),
+    foreignKey({
+      name: 'parent_users_member_tier_fk',
+      columns: [table.memberGroup, table.memberLevelId],
+      foreignColumns: [memberTierLevels.groupKey, memberTierLevels.id],
+    }),
   ],
 );
 
@@ -145,9 +208,19 @@ export const agentProfiles = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    // 宝宝分组（上学 / 小助教……，scope = baby）和等级 id。现在一个宝宝一个分组；
+    // 以后要一个宝宝多个分组时，改成单独的关系表（agent_id, group_key, level_id）。
+    babyGroup: text('baby_group').notNull().default(sql`member_tier_default_group('baby')`),
+    babyLevelId: uuid('baby_level_id').notNull().default(sql`member_tier_default_level('baby')`),
   },
   (table) => [
     index('agent_profiles_owner_idx').on(table.ownerId),
+    index('agent_profiles_baby_group_idx').on(table.babyGroup),
+    foreignKey({
+      name: 'agent_profiles_baby_tier_fk',
+      columns: [table.babyGroup, table.babyLevelId],
+      foreignColumns: [memberTierLevels.groupKey, memberTierLevels.id],
+    }),
     index('agent_profiles_active_idx').on(table.archivedAt),
     index('agent_profiles_source_idx').on(table.source),
   ],
@@ -761,17 +834,31 @@ export const skillLikes = pgTable(
   ],
 );
 
-// 宝宝形象（男孩、女孩、无性别以外的，例如兔子）开放给哪些用户组；学员还可以要求最低等级。
-// 没有记录的形象只有园长能用。
-export const characterAccess = pgTable(
-  'character_access',
+// 设置过开放规则的宝宝形象（男孩、女孩、无性别以外的，例如兔子），具体规则在 character_access_rules。
+// 没有规则的形象只有主人是园长的宝宝能用。
+export const characterAccess = pgTable('character_access', {
+  variant: text('variant').primaryKey(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// 形象开放规则：这个形象开放给哪个宝宝分组、最低哪一级（按等级 sort_order 比较）。
+// 一个形象可以对多个宝宝分组分别设；没有规则的形象只有主人是园长的宝宝能用。
+export const characterAccessRules = pgTable(
+  'character_access_rules',
   {
-    variant: text('variant').primaryKey(),
-    allowedGroups: text('allowed_groups').array().notNull().default(sql`'{}'::text[]`),
-    minStudentLevel: integer('min_student_level').notNull().default(1),
+    variant: text('variant')
+      .notNull()
+      .references(() => characterAccess.variant, { onDelete: 'cascade' }),
+    groupKey: text('group_key').notNull(),
+    minLevelId: uuid('min_level_id').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    check('character_access_min_level_check', sql`${table.minStudentLevel} between 1 and 9`),
+    uniqueIndex('character_access_rules_variant_group_uq').on(table.variant, table.groupKey),
+    foreignKey({
+      name: 'character_access_rules_min_level_fk',
+      columns: [table.groupKey, table.minLevelId],
+      foreignColumns: [memberTierLevels.groupKey, memberTierLevels.id],
+    }),
   ],
 );

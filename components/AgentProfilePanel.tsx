@@ -101,10 +101,10 @@ export default function AgentProfilePanel({
                   {profile.isMine ? <small className="agentProfileMine">这是你的宝宝</small> : null}
                 </dd>
               </div>
-              {profile.role ? (
+              {profile.babyBadge ? (
                 <div>
-                  <dt>🧸 角色</dt>
-                  <dd>{profile.role}</dd>
+                  <dt>🧸 角色/职责</dt>
+                  <dd>{profile.babyBadge}</dd>
                 </div>
               ) : null}
               {profile.personalitySummary ? (

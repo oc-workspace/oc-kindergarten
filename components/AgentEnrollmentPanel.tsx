@@ -1,6 +1,7 @@
 'use client';
 
 import AgentOwnerVisibilityField from '@/components/AgentOwnerVisibilityField';
+import BabyRoleSelect, { babyGroupChange } from '@/components/BabyRoleSelect';
 import { characterLock, useMembership } from '@/components/useMembership';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -97,6 +98,8 @@ interface McpConnectionSecret {
 interface ActivationDraft {
   displayName: string;
   role: string;
+  /** 「角色/职责」下拉框选的宝宝分组；没动过为 undefined */
+  babyGroupKey?: string;
   personalitySummary: string;
   capabilities: string;
   characterVariant: '' | CharacterVariant;
@@ -672,6 +675,7 @@ export default function AgentEnrollmentPanel({
             ...(capabilities.length ? { capabilities } : {}),
             ...(draft.color.trim() ? { color: draft.color } : {}),
             ownerVisible: draft.ownerVisible === true,
+            ...babyGroupChange(membership, enrollment.id, draft.babyGroupKey),
           }),
         }),
       );
@@ -828,18 +832,12 @@ export default function AgentEnrollmentPanel({
     const providerCatalog = AGENT_PROVIDER_CATALOG[provider];
     const optionalProfileFields = (
       <>
-        <label>
-          <span>角色／职责（可选）</span>
-          <input
-            maxLength={80}
-            value={activation.role}
-            onChange={(event) =>
-              updateActivation(enrollment.id, {
-                role: event.target.value,
-              })
-            }
-          />
-        </label>
+        <BabyRoleSelect
+          membership={membership}
+          enrollmentId={enrollment.id}
+          value={activation.babyGroupKey}
+          onChange={(babyGroupKey) => updateActivation(enrollment.id, { babyGroupKey })}
+        />
         <label className="parentFullField">
           <span>性格简介（可选）</span>
           <textarea
@@ -927,7 +925,7 @@ export default function AgentEnrollmentPanel({
           <div className="agentVariantOptions">
             {(Object.keys(VARIANT_LABELS) as CharacterVariant[]).map(
               (variant) => {
-                const lock = characterLock(membership, variant);
+                const lock = characterLock(membership, variant, undefined, enrollment.id);
                 return (
                 <label key={variant} className={lock.locked ? 'agentVariantLocked' : undefined} title={lock.label || undefined}>
                   <input

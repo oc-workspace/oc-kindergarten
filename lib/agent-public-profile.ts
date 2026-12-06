@@ -7,6 +7,8 @@ import {
   type AgentPublicProfile,
 } from './agent-public-profile-contract';
 import { getDatabaseClient } from './db/client';
+import { resolveTier } from './member-level-contract';
+import { loadTierConfig } from './member-levels';
 import { agentEnrollments, agentProfiles, parentUsers } from './db/schema';
 
 /** 教室宝宝档案：只返回公开资料；主人没公开时不返回主人的任何信息。 */
@@ -28,7 +30,9 @@ export async function getAgentPublicProfile(
       ownerVisible: agentEnrollments.ownerVisible,
       ownerName: parentUsers.displayName,
       ownerGroup: parentUsers.memberGroup,
-      ownerLevel: parentUsers.memberLevel,
+      ownerLevelId: parentUsers.memberLevelId,
+      babyGroup: agentProfiles.babyGroup,
+      babyLevelId: agentProfiles.babyLevelId,
     })
     .from(agentProfiles)
     .leftJoin(agentEnrollments, eq(agentEnrollments.id, agentProfiles.enrollmentId))
@@ -36,7 +40,15 @@ export async function getAgentPublicProfile(
     .where(and(eq(agentProfiles.agentId, agentId), isNull(agentProfiles.archivedAt)))
     .limit(1);
   if (!row) return null;
-  return toAgentPublicProfile(row, viewerParentUserId);
+  const config = await loadTierConfig();
+  const ownerTier = row.ownerGroup && row.ownerLevelId
+    ? resolveTier(config, 'user', { groupKey: row.ownerGroup, levelId: row.ownerLevelId })
+    : null;
+  const babyTier = resolveTier(config, 'baby', { groupKey: row.babyGroup, levelId: row.babyLevelId });
+  return toAgentPublicProfile(
+    { ...row, ownerBadge: ownerTier?.badge ?? null, babyBadge: babyTier?.badge ?? null },
+    viewerParentUserId,
+  );
 }
 
 /** 主人修改「是否允许别人看到主人是谁」。找不到或不是自己的入园记录返回 null。 */

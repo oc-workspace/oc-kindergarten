@@ -1,15 +1,14 @@
 import { NextResponse } from 'next/server';
 
 import { guardAdminRequest, readJsonBody } from '@/lib/admin-request-guard';
-import { parseMemberStatusPatch } from '@/lib/member-level-contract';
-import { setMemberStatus } from '@/lib/member-levels';
+import { parseTierAssignment } from '@/lib/member-level-contract';
+import { loadTierConfig, setUserTier } from '@/lib/member-levels';
+import { UUID_RE } from '@/lib/tier-admin-response';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** 设置用户组和等级：{ group, level } */
+/** 设置用户的分组和等级：{ groupKey, levelId } */
 export async function PATCH(request: Request, context: { params: { userId: string } }) {
   const rejected = guardAdminRequest(request, { mutation: true });
   if (rejected) return rejected;
@@ -18,9 +17,9 @@ export async function PATCH(request: Request, context: { params: { userId: strin
   }
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
-  const parsed = parseMemberStatusPatch(body.value);
+  const parsed = parseTierAssignment(body.value, await loadTierConfig(), 'user');
   if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
-  const member = await setMemberStatus(context.params.userId, parsed.value);
-  if (!member) return NextResponse.json({ ok: false, error: '找不到这个用户' }, { status: 404 });
-  return NextResponse.json({ ok: true, member });
+  const tier = await setUserTier(context.params.userId, parsed.value);
+  if (!tier) return NextResponse.json({ ok: false, error: '找不到这个用户' }, { status: 404 });
+  return NextResponse.json({ ok: true, tier });
 }

@@ -38,7 +38,8 @@ import AgentMomentLibrary from './AgentMomentLibrary';
 import AgentShareSettings from './AgentShareSettings';
 import AgentOwnerVisibilityToggle from './AgentOwnerVisibilityToggle';
 import AgentClientAppSelect from './AgentClientAppSelect';
-import { characterLock, useMembership } from './useMembership';
+import BabyRoleSelect, { babyGroupChange } from './BabyRoleSelect';
+import { babyTierFor, characterLock, useMembership } from './useMembership';
 import CasdoorSignInButton from './CasdoorSignInButton';
 import MyFeedbackList from './MyFeedbackList';
 import ClassroomSunlightControls from './ClassroomSunlightControls';
@@ -96,6 +97,8 @@ interface EnrollmentAgent {
 interface AgentProfileDraft {
   displayName: string;
   role: string;
+  /** 「角色/职责」下拉框选的宝宝分组；没动过为 undefined */
+  babyGroupKey?: string;
   personalitySummary: string;
   capabilities: string;
   characterVariant: CharacterVariant;
@@ -552,6 +555,7 @@ export default function FamilyDashboard() {
               ? { personalitySummary: draft.personalitySummary }
               : {}),
             ...(capabilities.length ? { capabilities } : {}),
+            ...babyGroupChange(membership, enrollment.id, draft.babyGroupKey),
           }),
         },
       );
@@ -607,9 +611,11 @@ export default function FamilyDashboard() {
           <p className="eyebrow">Family</p>
           <h1>{state.parent.displayName}的宝宝团</h1>
           {membership ? (
-            <p className={`memberBadge is-${membership.member.group}`} title="你的身份">
-              {membership.member.badge}
-            </p>
+            membership.member ? (
+              <p className={`memberBadge is-${membership.member.groupKey}`} title="你的身份">
+                {membership.member.badge}
+              </p>
+            ) : null
           ) : null}
           <p className="familyCounts">
             {groups.managed.filter((item) => item.status === 'active').length} 名在园
@@ -826,7 +832,7 @@ export default function FamilyDashboard() {
                         </span>
                       </div>
                       <p>
-                        {agent.role ?? 'AI Agent'} · {VARIANT_LABELS[agent.characterVariant]} ·{' '}
+                        {babyTierFor(membership, enrollment.id)?.badge ?? 'AI Agent'} · {VARIANT_LABELS[agent.characterVariant]} ·{' '}
                         {appearancePresetLabelForVariant(
                           agent.characterVariant,
                           agent.appearancePreset ?? 'classic',
@@ -936,18 +942,12 @@ export default function FamilyDashboard() {
                           }
                         />
                       </label>
-                      <label>
-                        <span>角色／职责（可选）</span>
-                        <input
-                          maxLength={80}
-                          value={profileDraft.role}
-                          onChange={(event) =>
-                            updateProfileDraft(enrollment.id, {
-                              role: event.target.value,
-                            })
-                          }
-                        />
-                      </label>
+                      <BabyRoleSelect
+                        membership={membership}
+                        enrollmentId={enrollment.id}
+                        value={profileDraft.babyGroupKey}
+                        onChange={(babyGroupKey) => updateProfileDraft(enrollment.id, { babyGroupKey })}
+                      />
                       <label className="familyAgentEditWideField">
                         <span>性格简介（可选）</span>
                         <textarea
@@ -977,7 +977,7 @@ export default function FamilyDashboard() {
                         <div className="agentVariantOptions">
                           {(Object.keys(VARIANT_LABELS) as CharacterVariant[]).map(
                             (variant) => {
-                              const lock = characterLock(membership, variant, enrollment.agent?.characterVariant);
+                              const lock = characterLock(membership, variant, enrollment.agent?.characterVariant, enrollment.id);
                               return (
                               <label key={variant} className={lock.locked ? 'agentVariantLocked' : undefined} title={lock.label || undefined}>
                                 <input

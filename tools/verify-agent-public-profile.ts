@@ -45,10 +45,11 @@ for (const viewer of [null, OTHER]) {
   assert.ok(!JSON.stringify(profile).includes('小明妈妈'));
   assert.ok(!JSON.stringify(profile).includes(OWNER));
 }
-// 主人没公开时不带身份徽章；公开时带。
-assert.equal('ownerBadge' in toAgentPublicProfile({ ...base, ownerGroup: 'principal', ownerLevel: 1 }, OTHER), false);
-assert.equal(toAgentPublicProfile({ ...base, ownerVisible: true, ownerGroup: 'principal', ownerLevel: 1 }, OTHER).ownerBadge, '🏫 园长');
-assert.equal(toAgentPublicProfile({ ...base, ownerVisible: true, ownerGroup: 'student', ownerLevel: 3 }, OTHER).ownerBadge, '🎒 学员 · 中班');
+// 主人没公开时不带身份徽章；公开时带（徽章由服务器按等级配置算好）。
+assert.equal('ownerBadge' in toAgentPublicProfile({ ...base, ownerBadge: '🏫 园长' }, OTHER), false);
+assert.equal(toAgentPublicProfile({ ...base, ownerVisible: true, ownerBadge: '🏫 园长' }, OTHER).ownerBadge, '🏫 园长');
+assert.equal(toAgentPublicProfile({ ...base, ownerVisible: true, ownerBadge: '🍎 老师 · 带班老师' }, OTHER).ownerBadge, '🍎 老师 · 带班老师');
+assert.equal(toAgentPublicProfile({ ...base, babyBadge: '🎒 托班宝宝' }, OTHER).babyBadge, '🎒 托班宝宝');
 // 主人允许公开：别人看到昵称。
 assert.deepEqual(toAgentPublicProfile({ ...base, ownerVisible: true }, OTHER).owner, { visible: true, name: '小明妈妈' });
 assert.deepEqual(toAgentPublicProfile({ ...base, ownerVisible: true }, null).owner, { visible: true, name: '小明妈妈' });

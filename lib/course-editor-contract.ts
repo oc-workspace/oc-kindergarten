@@ -6,7 +6,7 @@ export const COURSE_EDITOR_KINDS = ['foundation', 'capability'] as const;
 export type CourseEditorKind = (typeof COURSE_EDITOR_KINDS)[number];
 export const COURSE_EDITOR_AREAS = ['beginner', 'advanced', 'expert'] as const;
 export type CourseEditorArea = (typeof COURSE_EDITOR_AREAS)[number];
-/** 后台能设的状态：草稿（学员看不到）、已发布、已下架 */
+/** 后台能设的状态：草稿（家长和宝宝看不到）、已发布、已下架 */
 export const COURSE_ADMIN_STATUSES = ['draft', 'published', 'archived'] as const;
 export type CourseAdminStatus = (typeof COURSE_ADMIN_STATUSES)[number];
 

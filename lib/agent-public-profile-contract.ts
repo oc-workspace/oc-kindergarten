@@ -1,7 +1,5 @@
 // 教室里的「宝宝档案」：谁都能看的基础资料。前后端共用，不依赖 Node 模块。
 
-import { memberBadge, normalizeMemberStatus } from './member-level-contract';
-
 export const OWNER_MYSTERY_NAME = '神秘人';
 
 /** 入园确认页和家长页「是否公开主人」开关旁边的提示 */
@@ -18,8 +16,10 @@ export interface AgentPublicProfile {
   capabilities: string[];
   /** visible=false 时显示「神秘人」，不返回任何主人信息 */
   owner: { visible: true; name: string } | { visible: false };
-  /** 主人公开时才有：主人的身份徽章，例如「🎒 学员 · 托班」 */
+  /** 主人公开时才有：主人的身份徽章，例如「👪 家长」「🍎 老师 · 带班老师」 */
   ownerBadge?: string;
+  /** 宝宝的分组和等级徽章，例如「🎒 托班宝宝」「🧑‍🏫 初级小助教」，显示在「角色/职责」 */
+  babyBadge?: string;
   /** 看档案的人是不是这只宝宝的主人 */
   isMine: boolean;
   /** 只有主人自己看时返回：当前是否公开主人 */
@@ -37,8 +37,10 @@ export interface AgentPublicProfileRow {
   ownerId: string | null;
   ownerVisible: boolean | null;
   ownerName: string | null;
-  ownerGroup?: string | null;
-  ownerLevel?: number | null;
+  /** 服务器按等级配置算好的主人徽章（主人不公开时不会返回给别人） */
+  ownerBadge?: string | null;
+  /** 服务器按等级配置算好的宝宝徽章 */
+  babyBadge?: string | null;
 }
 
 function cleanText(value: string | null, max: number): string | undefined {
@@ -72,7 +74,8 @@ export function toAgentPublicProfile(
     capabilities,
     // 主人自己看时也照实显示名字，方便确认别人看到的是什么
     owner: showOwner && ownerName ? { visible: true, name: ownerName } : { visible: false },
-    ...(showOwner && row.ownerGroup ? { ownerBadge: memberBadge(normalizeMemberStatus(row.ownerGroup, row.ownerLevel)) } : {}),
+    ...(showOwner && row.ownerBadge ? { ownerBadge: row.ownerBadge } : {}),
+    ...(row.babyBadge ? { babyBadge: row.babyBadge } : {}),
     isMine,
     ...(isMine ? { ownerVisible } : {}),
   };
