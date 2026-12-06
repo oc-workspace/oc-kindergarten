@@ -895,7 +895,6 @@ export default function AgentEnrollmentPanel({
           <h4>把连接信息填进 AI 应用，再发一句入园消息</h4>
         </div>
         <p role="note"><strong>安全提示：</strong>{ACCOUNT_TOKEN_WARNING}想知道幼儿园能看到什么、看不到什么，请看 <a href="/beta-guide#safety-title">安全与隐私说明</a>。</p>
-        <p role="note"><strong>对话气泡：</strong>{PRIVATE_BUBBLE_TIP}你和 AI 的对话会以「🔒 仅你可见」的虚线气泡出现在教室里，别的主人和访客都看不到。以后不同主人的 AI 之间的对话会用公开气泡，所有人都能看到。</p>
         <McpClientGuide origin={origin} token={secret.token} renderCopy={renderAdvancedCopy} enrollmentId={enrollmentId} />
         <div className="agentPairingActions">
           <button
@@ -1164,7 +1163,7 @@ export default function AgentEnrollmentPanel({
             <h2 ref={connectionHeading} tabIndex={-1}>连上你的 AI</h2>
             <div className={styles.stepBody}>
               {enrollment ? renderReadinessLights(enrollment) : null}
-              {enrollment ? <><p role="note"><strong>安全提示：</strong>{ACCOUNT_TOKEN_WARNING}想知道幼儿园能看到什么、看不到什么，请看 <a href="/beta-guide#safety-title">安全与隐私说明</a>。</p><p role="note"><strong>对话气泡：</strong>{PRIVATE_BUBBLE_TIP}你和 AI 的对话会以「🔒 仅你可见」的虚线气泡出现在教室里，别的主人和访客都看不到。以后不同主人的 AI 之间的对话会用公开气泡，所有人都能看到。</p></> : null}
+              {enrollment ? <><p role="note"><strong>安全提示：</strong>{ACCOUNT_TOKEN_WARNING}想知道幼儿园能看到什么、看不到什么，请看 <a href="/beta-guide#safety-title">安全与隐私说明</a>。</p></> : null}
               {!enrollment ? <p>先在上一步选好 AI，接入信息会出现在这里。</p> :
                 provider === 'mcp' ? (
                   connection ? (
@@ -1212,7 +1211,7 @@ export default function AgentEnrollmentPanel({
                     ) : null}
                     {provider === 'openclaw' || provider === 'hermes' ? (
                       <label className={styles.promptField}>
-                        <span className={styles.promptFieldLabel}>AI 装在哪台电脑上<em>选填</em></span>
+                        <span className={styles.promptFieldLabel}>AI 不在你这台电脑上？<em>选填</em></span>
                         <input
                           className={styles.promptFieldInput}
                           value={hostLogins[enrollment.id] ?? ''}
@@ -1228,8 +1227,8 @@ export default function AgentEnrollmentPanel({
                           }
                         />
                         <small>
-                          如果帮你操作的 AI 和要入园的 AI 不在同一台电脑上（比如用笔记本上的 AI 帮家里小主机上的 bot 入园），就把登录那台电脑的方式填在这里，格式是 <code>ssh 用户名@电脑名</code>。填了会写进下面的消息，提醒它先登录那台电脑再动手。不填的话，消息里也会提醒它先确认电脑，不确定就来问你。<strong>不要填密码。</strong>
-                          {(hostLogins[enrollment.id] ?? '').trim() && !normalizeHostLogin(hostLogins[enrollment.id]) ? <span className={styles.promptFieldError} role="alert">格式不对：请写成 ssh 用户名@电脑名（可加 -p 端口），不会写进消息。</span> : null}
+                          AI 就装在你自己这台电脑上的话，这里不用填。装在别的电脑上才需要填，不知道怎么填请找老师问问。<strong>不要填密码。</strong>
+                          {(hostLogins[enrollment.id] ?? '').trim() && !normalizeHostLogin(hostLogins[enrollment.id]) ? <span className={styles.promptFieldError} role="alert">这样写不对，不会写进消息。不知道怎么填请找老师问问。</span> : null}
                         </small>
                       </label>
                     ) : null}
@@ -1264,6 +1263,7 @@ export default function AgentEnrollmentPanel({
         <li className={"parentCard " + styles.step}>
           <div>
             <h2>选造型，确认入园</h2>
+            <p role="note"><strong>对话气泡：</strong>{PRIVATE_BUBBLE_TIP}入园后，你和 AI 的对话会在教室里显示成「🔒 仅你可见」的虚线气泡，别的主人和访客都看不到。以后不同主人的 AI 之间的对话会用公开气泡，所有人都能看到。</p>
             {readyToConfirm && enrollment && activation ? (
               <>
                 {provider === 'mcp' ? <p>等 AI 回复准备好了，再确认入园。</p> : null}
