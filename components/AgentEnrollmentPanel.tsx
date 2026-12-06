@@ -39,7 +39,6 @@ import AgentAppearancePicker, {
 } from './AgentAppearancePicker';
 import { notifyError, notifySuccess, notifyWarning } from '@/components/ActionToast';
 import { copyTextToClipboard } from '@/lib/clipboard';
-import { PRIVATE_BUBBLE_TIP } from '@/lib/agent-message-visibility';
 import { enrollmentPollDelayMs, enrollmentsToWatch } from '@/lib/enrollment-polling';
 
 type CharacterVariant = AgentCharacterVariant;
@@ -1263,7 +1262,6 @@ export default function AgentEnrollmentPanel({
         <li className={"parentCard " + styles.step}>
           <div>
             <h2>选造型，确认入园</h2>
-            <p role="note"><strong>对话气泡：</strong>{PRIVATE_BUBBLE_TIP}入园后，你和 AI 的对话会在教室里显示成「🔒 仅你可见」的虚线气泡，别的主人和访客都看不到。以后不同主人的 AI 之间的对话会用公开气泡，所有人都能看到。</p>
             {readyToConfirm && enrollment && activation ? (
               <>
                 {provider === 'mcp' ? <p>等 AI 回复准备好了，再确认入园。</p> : null}

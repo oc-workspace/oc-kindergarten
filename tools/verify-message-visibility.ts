@@ -68,10 +68,12 @@ assert.equal(stream.includes('authenticatedParentUserId()'), true);
 const bubble = readFileSync('components/AgentSpeechBubble.tsx', 'utf8');
 assert.equal(bubble.includes("visibility = 'private'"), true);
 assert.equal(PRIVATE_BUBBLE_TIP, '主人和 agent 的对话只有主人自己能看到。');
-for (const file of ['components/ClassroomInfoPanel.tsx', 'components/ClassroomSimulation.tsx', 'components/AgentEnrollmentPanel.tsx']) {
+// 气泡说明只放在教室页（提示条 + 教室说明），入园流程里不再讲
+for (const file of ['components/ClassroomInfoPanel.tsx', 'components/ClassroomSimulation.tsx']) {
   assert.equal(readFileSync(file, 'utf8').includes('PRIVATE_BUBBLE_TIP'), true, `${file} shows the private bubble tip`);
 }
 const panel = readFileSync('components/AgentEnrollmentPanel.tsx', 'utf8');
+assert.equal(panel.includes('PRIVATE_BUBBLE_TIP') || panel.includes('对话气泡：'), false, 'enrollment flow no longer explains bubbles');
 assert.equal(/shareReplies\[enrollment(Id|\.id)\] \?\? false/.test(panel), false, 'Hermes reply bubbles default on');
 
 process.stdout.write('Message visibility regression passed: private-by-default contract, per-viewer stream filtering, adapters stay private, shared tips\n');
