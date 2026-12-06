@@ -134,6 +134,7 @@ import {
 import { agentIncomingMessageNotice } from '@/lib/agent-message-presentation';
 import AgentRingMenu, { type AgentRingMenuItem } from '@/components/AgentRingMenu';
 import AgentProfilePanel from '@/components/AgentProfilePanel';
+import LongSessionTip from '@/components/LongSessionTip';
 import {
   UI_SETTINGS_EVENT,
   UI_SETTINGS_STORAGE_KEY,
@@ -4581,6 +4582,7 @@ export default function ClassroomSimulation({
             </button>
           </p>
         ) : null}
+        <LongSessionTip />
       </div>
 
       {stressRunId && (
@@ -4931,6 +4933,29 @@ export default function ClassroomSimulation({
                     disabled={purgeBusy}
                   />
                 </label>
+                {purgeSelectionCount > 0 ? (
+                  <div className="testAgentPurgeSelected" aria-label="将要彻底删除的记录">
+                    <strong>将要彻底删除（{purgeSelectionCount} 条），请再核对一遍：</strong>
+                    <ol>
+                      {purgeAgents
+                        .filter((agent) => purgeSelected.has(agent.agentId))
+                        .map((agent) => (
+                          <li key={agent.agentId}>
+                            🧸 {agent.displayName}
+                            <small> · 家长：{purgeOwnerLabel(agent.parentDisplayName, agent.parentEmail)} · {agent.agentId.slice(0, 14)}…</small>
+                          </li>
+                        ))}
+                      {purgeEnrollments
+                        .filter((item) => purgeEnrollmentSelected.has(item.enrollmentId))
+                        .map((item) => (
+                          <li key={item.enrollmentId}>
+                            📝 {item.draftDisplayName ?? item.nativeAgentId ?? '新的 Agent'}（申请）
+                            <small> · 家长：{purgeOwnerLabel(item.parentDisplayName, item.parentEmail)} · {PURGE_ENROLLMENT_STATUS_LABELS[item.status] ?? item.status}</small>
+                          </li>
+                        ))}
+                    </ol>
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   className="utilityButton testAgentPurgeButton"

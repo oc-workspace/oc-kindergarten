@@ -8769,3 +8769,143 @@ html[data-embedded='1'] .learnTopbarClassroom {
   border: 1px dashed #b8c9d8;
   border-radius: 12px;
 }
+
+/* 家长页：宝宝卡片默认收起成小卡片，一眼看到一共有几只；点开后占满一行，显示详细信息和设置，按钮更小 */
+.familyAgentSummary {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.familyAgentSummary span {
+  font-size: 12px;
+}
+
+.familyAgentList {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  align-items: start;
+}
+
+.familyAgentCard {
+  display: block;
+  min-height: 0;
+  padding: 10px 12px;
+}
+
+.familyAgentCard .familyAgentIdentity {
+  align-items: center;
+  cursor: pointer;
+}
+
+.familyAgentCard .familyAgentIdentity > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.familyAgentCard .familyAgentSwatch {
+  height: 34px;
+}
+
+.familyAgentCard .familyAgentNameRow h3 {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.familyAgentCard .familyAgentIdentity p {
+  margin: 3px 0 0;
+}
+
+.familyAgentToggle {
+  flex: 0 0 auto;
+  margin-left: auto;
+  border: 1px solid rgba(23, 50, 74, 0.16);
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: #fff;
+  color: #145b83;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.familyAgentToggle:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.familyAgentCard.isExpanded {
+  grid-column: 1 / -1;
+  padding: 14px 16px;
+}
+
+.familyAgentCard.isExpanded .familyAgentNameRow h3 {
+  white-space: normal;
+}
+
+.familyAgentDetails {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.familyAgentDetails .familyAgentActions {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: center;
+}
+
+.familyAgentDetails .familyBehaviorControl button,
+.familyAgentDetails .familyAgentLifecycle .parentSecondaryAction,
+.familyAgentDetails .familyArchiveAction {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.familyAgentDetails .parentPrimaryAction,
+.familyAgentDetails .parentSecondaryAction {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.familyArchiveTip {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .familyAgentDetails .familyAgentActions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 清理测试 Agent：删除按钮正上方列出已选的记录，防止删错 */
+.testAgentPurgeSelected {
+  margin: 8px 0 4px;
+  border: 1px solid #e5b3b3;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #fff6f6;
+  color: #6d2323;
+  font-size: 12px;
+}
+
+.testAgentPurgeSelected ol {
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.testAgentPurgeSelected li small {
+  color: #8a5a5a;
+}
+
+/* 教室页开久了的提醒，和隐私提示同一个位置、同一种样式 */
+.classroomLongSessionTip {
+  border-style: solid;
+}

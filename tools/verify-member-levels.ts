@@ -4,11 +4,13 @@ import { join } from 'node:path';
 
 import { brandForBinding, brandFromClientApp } from '../lib/agent-brand';
 import { toAgentPublicProfile } from '../lib/agent-public-profile-contract';
+import { MCP_CLIENT_LABELS, VISIBLE_MCP_CLIENTS, isMcpClient } from '../lib/mcp-client-guide';
 import {
   canUseCharacter,
   characterAvailability,
   characterLockLabel,
   classroomBabyBadge,
+  classroomNameTagBadge,
   defaultTierRef,
   ownerBabyGroupChoiceError,
   ownerSelectableBabyGroups,
@@ -176,6 +178,20 @@ assert.ok(ownerBabyGroupChoiceError(seed, 'class', 42));
 assert.equal(classroomBabyBadge(seed, resolveTier(seed, 'baby', { groupKey: 'class', levelId: id('34') })), null);
 assert.equal(classroomBabyBadge(seed, resolveTier(seed, 'baby', { groupKey: 'assistant', levelId: id('42') })), '🧑‍🏫 中级小助教');
 assert.equal(classroomBabyBadge(seed, null), null);
+// 主人是老师的宝宝也显示（负责人确认）；家长、园长的普通上学宝宝不显示
+{
+  const classBaby = resolveTier(seed, 'baby', { groupKey: 'class', levelId: id('31') });
+  const helper = resolveTier(seed, 'baby', { groupKey: 'assistant', levelId: id('41') });
+  const teacherOwner = resolveTier(seed, 'user', { groupKey: 'teacher', levelId: id('12') });
+  const parentOwner = resolveTier(seed, 'user', { groupKey: 'parent', levelId: id('21') });
+  const principalOwner = resolveTier(seed, 'user', { groupKey: 'principal', levelId: id('01') });
+  assert.equal(classroomNameTagBadge(seed, classBaby, teacherOwner), '🍎 带班老师的宝宝');
+  assert.equal(classroomNameTagBadge(seed, helper, teacherOwner), '🧑‍🏫 初级小助教 · 🍎 带班老师的宝宝');
+  assert.equal(classroomNameTagBadge(seed, helper, parentOwner), '🧑‍🏫 初级小助教');
+  assert.equal(classroomNameTagBadge(seed, classBaby, parentOwner), null);
+  assert.equal(classroomNameTagBadge(seed, classBaby, principalOwner), null);
+  assert.equal(classroomNameTagBadge(seed, classBaby, null), null);
+}
 
 // ---------- 形象开放：按宝宝的分组和等级；主人是园长的宝宝都能用 ----------
 const baby = (groupKey: string, n: string, ownerIsPrincipal = false) => ({ baby: { groupKey, levelId: id(n) }, ownerIsPrincipal });
@@ -241,6 +257,20 @@ assert.equal(brandForBinding('mcp', 'quest-mcp-adaptor', 'qwenwork'), 'qwen');
 assert.equal(brandForBinding('mcp', 'executor-mcp', null), 'mcp');
 assert.equal(brandForBinding('mcp', 'WorkBuddy', 'other'), 'workbuddy');
 assert.equal(brandForBinding('openclaw', null, 'qwenwork'), 'openclaw');
+// 豆包：入园页可以选，选了以后名牌显示豆包 logo
+assert.deepEqual([...VISIBLE_MCP_CLIENTS], ['workbuddy', 'qwenwork', 'deepseek', 'doubao']);
+assert.ok(isMcpClient('doubao'));
+assert.match(MCP_CLIENT_LABELS.doubao, /豆包/);
+assert.ok(!MCP_CLIENT_LABELS.other.includes('豆包'));
+assert.equal(brandFromClientApp('doubao'), 'doubao');
+assert.equal(brandForBinding('mcp', 'executor-mcp', 'doubao'), 'doubao');
+{
+  const guide = read('components/McpClientGuide.tsx');
+  for (const text of ['技能 · 连接器 · 伙伴', '新建自定义连接器', '自定义 Headers', '包含的操作', '本地电脑', '重新启动']) {
+    assert.ok(guide.includes(text), `豆包步骤缺少「${text}」`);
+  }
+  assert.ok(read('public/join/mcp.md').includes('### 豆包（电脑版 / 豆包工作）'));
+}
 
 // ---------- 迁移 0018 / 0019 ----------
 const tierSql = read('drizzle/0018_tier_groups.sql');
@@ -260,7 +290,11 @@ const cleanupSql = read('drizzle/0019_tier_groups_cleanup.sql');
 assert.match(cleanupSql, /DROP COLUMN IF EXISTS "member_level"/);
 assert.match(cleanupSql, /DROP COLUMN IF EXISTS "allowed_groups"/);
 const journal = JSON.parse(read('drizzle/meta/_journal.json')) as { entries: Array<{ tag: string }> };
-assert.deepEqual(journal.entries.slice(-2).map((entry) => entry.tag), ['0018_tier_groups', '0019_tier_groups_cleanup']);
+assert.deepEqual(journal.entries.slice(-3).map((entry) => entry.tag), ['0018_tier_groups', '0019_tier_groups_cleanup', '0020_clear_baby_role_text']);
+// 「角色/职责」统一由宝宝分组决定：清掉以前的角色文字，之后也不再保存
+assert.match(read('drizzle/0020_clear_baby_role_text.sql'), /UPDATE "agent_profiles" SET "role" = NULL WHERE "role" IS NOT NULL/);
+assert.ok(!/role: input\.role/.test(read('lib/durable-agent-store.ts')));
+assert.ok(read('app/api/mcp/route.ts').includes('listBabyRoleBadges()'));
 
 // ---------- 服务器检查 ----------
 for (const route of ['app/api/enrollments/[enrollmentId]/activate/route.ts', 'app/api/enrollments/[enrollmentId]/profile/route.ts']) {
@@ -268,6 +302,7 @@ for (const route of ['app/api/enrollments/[enrollmentId]/activate/route.ts', 'ap
   assert.ok(source.includes('characterChangeError('), route);
   assert.ok(source.includes('babyGroupChoiceError('), route);
   assert.ok(source.includes('applyBabyGroupChoice('), route);
+  assert.ok(source.includes('withoutRoleText(parsed.activation)'), route);
 }
 const adminRoutes = [
   'app/api/admin/users/route.ts',

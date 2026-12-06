@@ -70,6 +70,7 @@ const CLIENT_APP_BRANDS: Record<string, AgentBrand> = {
   workbuddy: 'workbuddy',
   qwenwork: 'qwen',
   deepseek: 'deepseek',
+  doubao: 'doubao',
 };
 
 export function brandFromClientApp(clientApp: string | null | undefined): AgentBrand | null {

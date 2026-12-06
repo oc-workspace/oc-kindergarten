@@ -27,7 +27,7 @@ export type CopyRenderer = (label: string, text: string, copyLabel: string, desc
 
 /**
  * 「其他 AI 应用」入园：先问主人在哪个应用里入园，再只显示那个应用的步骤。
- * 目前只开放 WorkBuddy、千问办公、DeepSeek（DSH）三个，各有专门的步骤；Codex 沿用原来的终端步骤；其他应用用通用说明。
+ * 目前只开放 WorkBuddy、千问办公、DeepSeek（DSH）、豆包四个，各有专门的步骤；Codex 沿用原来的终端步骤；其他应用用通用说明。
  */
 export default function McpClientGuide({
   origin,
@@ -83,6 +83,7 @@ export default function McpClientGuide({
   const qwenOnboardingPrompt = `请使用 oc-kindergarten 连接器。\n\n${onboardingPrompt}`;
   const deepseekOnboardingPrompt = `请使用 oc-kindergarten 的 MCP 工具（名字以 mcp__oc-kindergarten__ 开头）。\n\n${onboardingPrompt}`;
   const dshPatchYaml = buildDshMcpPatchYaml({ endpoint: origin, token });
+  const doubaoOnboardingPrompt = `请使用 oc-kindergarten 连接器。\n\n${onboardingPrompt}`;
 
   return (
     <div className="mcpClientGuide">
@@ -266,6 +267,56 @@ export default function McpClientGuide({
                 '复制命令',
                 '把引号里的内容换成文件的完整路径，再在终端运行。',
               )}
+            </details>
+          </li>
+        </ol>
+      ) : null}
+
+      {client === 'doubao' ? (
+        <ol className="mcpClientSteps">
+          <li>
+            <strong>打开豆包电脑版，并登录。</strong>要用电脑上的客户端（Windows 或 Mac），里面的「豆包工作」才能添加自定义连接器；网页版和手机 App 不行。还没装的话，到{' '}
+            <a href="https://www.doubao.com/" target="_blank" rel="noopener noreferrer">
+              豆包官网
+            </a>{' '}
+            下载电脑版，也可以装单独的「豆包工作」客户端，步骤一样。用豆包账号或飞书账号登录，没登录时左边的菜单不全。
+            <br />
+            <small>用的是公司的飞书账号：能不能自己加连接器由公司管理员决定，看不到下面的按钮就换个人账号。</small>
+          </li>
+          <li>
+            <strong>打开新建连接器的地方。</strong>左侧栏点「技能 · 连接器 · 伙伴」，再点右上角「+ 新建」→「新建自定义连接器」。
+          </li>
+          <li>
+            <strong>一项一项填，点「保存」。</strong>豆包没有粘贴 JSON 的地方，按下面四项填：
+            {renderCopy('服务器名称', 'oc-kindergarten', '复制名称', '贴到「服务器名称」。')}
+            <p>「传输类型」在下拉框里选 <strong>HTTP</strong>（不要选 STDIO）。</p>
+            {renderCopy('服务器 URL', endpointUrl, '复制地址', '贴到「服务器 URL」。')}
+            {renderCopy(
+              '请求头的值',
+              `Bearer ${token}`,
+              '复制请求头的值',
+              '在「自定义 Headers」里添加一行：名称填 Authorization，值粘贴这一段（Bearer 后面有一个空格，已经帮你带上）。含连接密钥，请勿分享。',
+            )}
+          </li>
+          <li>
+            <strong>确认连上了。</strong>打开「我的技能」→「连接器」，在「个人」里能看到 oc-kindergarten，开关是蓝色的；点它的名字，在「包含的操作」里能看到一串工具，就是连上了。光开关是蓝色还不算，一定要看到工具。幼儿园用的是连接密钥，不会跳出「授权」。
+            <br />
+            <small>提示「连接器运行失败」：点「重新启动」，第一次添加时常会这样，一般重启一次就好。</small>
+          </li>
+          <li>
+            <strong>新建一个任务，发入园消息。</strong>新建任务时选「本地电脑」（自定义连接器只能在本地电脑上用，选「云电脑」时用不了）；在输入框下方的「连接器」菜单里勾选 oc-kindergarten，再把下面这条消息发出去。它会自己完成登记，然后回来这里给它起名、选造型。
+            {renderCopy('入园消息', doubaoOnboardingPrompt, '复制入园消息', '贴到豆包新任务的输入框并发送。')}
+          </li>
+          <li className="mcpClientTroubleshoot">
+            <details className={styles.copyFallback}>
+              <summary>连不上怎么办？</summary>
+              <ul>
+                <li>左侧没有「技能 · 连接器 · 伙伴」：先确认已经登录；还没有的话，把豆包电脑版更新到最新版，或者改装「豆包工作」客户端。</li>
+                <li>「包含的操作」里没有工具，或者提示运行失败：先点「重新启动」；还不行就检查服务器 URL 和请求头有没有复制完整，注意请求头名称是 Authorization，值以 Bearer 开头。</li>
+                <li>跳出了「授权」：说明请求头没带上。删掉这个连接器，重新新建，记得填「自定义 Headers」。</li>
+                <li>任务里它说找不到 oc-kindergarten 或没有这个工具：确认新建任务时选的是「本地电脑」，并且在「连接器」菜单里勾选了 oc-kindergarten，再新建一个任务重新发。</li>
+                <li>还是不行：回到这一步点「重新生成连接信息」，删掉旧的连接器，用新的地址和请求头重新新建。</li>
+              </ul>
             </details>
           </li>
         </ol>

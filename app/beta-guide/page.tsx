@@ -86,7 +86,7 @@ export default function BetaGuidePage() {
         <div>
           <h2 id="provider-title">你用的是哪个 AI？</h2>
           <p>
-            「其他 AI 应用」目前支持 WorkBuddy、千问办公（QwenWork）和 DeepSeek（DeepSeek Harness），入园页会按你选的应用一步步教你。其他应用还在整理步骤，暂时不开放。暂不支持 Claude、Antigravity 和 ChatGPT 对话模式（包括 ChatGPT Classic）。
+            「其他 AI 应用」目前支持 WorkBuddy、千问办公（QwenWork）、DeepSeek（DeepSeek Harness）和豆包（电脑版 / 豆包工作），入园页会按你选的应用一步步教你。其他应用还在整理步骤，暂时不开放。暂不支持 Claude、Antigravity 和 ChatGPT 对话模式（包括 ChatGPT Classic）。
           </p>
         </div>
         <div className="betaGuideActions">
@@ -127,7 +127,7 @@ export default function BetaGuidePage() {
             <li>
               <strong>2 · 把连接信息填进你的 AI 应用</strong>
               <p>
-                在入园页选你用的应用（WorkBuddy、千问办公或 DeepSeek），页面会一步步告诉你在哪里添加连接、复制哪些内容。
+                在入园页选你用的应用（WorkBuddy、千问办公、DeepSeek 或豆包），页面会一步步告诉你在哪里添加连接、复制哪些内容。
               </p>
             </li>
             <li>

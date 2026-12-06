@@ -178,6 +178,10 @@ function parentProfileDraftFor(parent: ParentProfile): ParentProfileDraft {
 
 export default function FamilyDashboard() {
   const membership = useMembership();
+  // 宝宝卡片默认收起，只显示名字、状态和角色；点开再看详细信息和各种设置
+  const [expandedAgentIds, setExpandedAgentIds] = useState<Record<string, boolean>>({});
+  const toggleAgentCard = (enrollmentId: string) =>
+    setExpandedAgentIds((current) => ({ ...current, [enrollmentId]: !current[enrollmentId] }));
   const [state, setState] = useState<DashboardState>({ kind: 'loading' });
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -392,7 +396,7 @@ export default function FamilyDashboard() {
       confirmArchive &&
       !window.confirm(
         enrollment.agent
-          ? '归档这个 Agent？归档后它会离开教室并停止接收事件，你之后可以从已归档列表恢复。'
+          ? '归档这个 Agent？归档后它会离开教室并停止接收事件，你之后可以从已归档列表恢复。\n\n小提示：从已归档列表恢复时，宝宝的角色/职责和年级（例如「🎒 上学 · 中班」「🧑‍🏫 小助教 · 初级」）会保留；如果彻底删除后重新入园，就会从默认的「🎒 上学 · 托班」重新开始。'
           : '撤销这个入园申请？此操作不可撤销。',
       )
     ) {
@@ -797,6 +801,16 @@ export default function FamilyDashboard() {
           <div>
             <p className="eyebrow">Agents</p>
             <h2 id="managed-agents-title">在园 Agent</h2>
+            {groups.managed.length > 0 ? (
+              <p className="familyAgentSummary">
+                共 {groups.managed.length} 只
+                {' · '}在园 {groups.managed.filter((item) => item.status === 'active').length}
+                {groups.managed.some((item) => item.status === 'suspended')
+                  ? ` · 暂时出园 ${groups.managed.filter((item) => item.status === 'suspended').length}`
+                  : ''}
+                <span> · 点宝宝卡片展开详细信息和设置</span>
+              </p>
+            ) : null}
           </div>
           <a className="parentPrimaryAction" href="/onboarding/parent">
             添加 Agent
@@ -816,9 +830,17 @@ export default function FamilyDashboard() {
               const suspended = enrollment.status === 'suspended';
               const editing = editingEnrollmentId === enrollment.id;
               const profileDraft = profileDrafts[enrollment.id];
+              const expanded = editing || expandedAgentIds[enrollment.id] === true;
               return (
-                <article className="familyAgentCard" key={enrollment.id}>
-                  <div className="familyAgentIdentity">
+                <article className={`familyAgentCard${expanded ? ' isExpanded' : ''}`} key={enrollment.id}>
+                  <div
+                    className="familyAgentIdentity"
+                    onClick={(event) => {
+                      // 点卡片头部（名字、角色那一块）展开 / 收起；点里面的按钮不触发
+                      if ((event.target as HTMLElement).closest('button, a, input, select, textarea')) return;
+                      if (!editing) toggleAgentCard(enrollment.id);
+                    }}
+                  >
                     <span
                       className="familyAgentSwatch"
                       style={{ background: agent.color ?? '#297db6' }}
@@ -830,6 +852,16 @@ export default function FamilyDashboard() {
                         <span className={`agentEnrollmentBadge status-${enrollment.status}`}>
                           {STATUS_LABELS[enrollment.status]}
                         </span>
+                        <button
+                          type="button"
+                          className="familyAgentToggle"
+                          aria-expanded={expanded}
+                          aria-controls={`agent-details-${enrollment.id}`}
+                          disabled={editing}
+                          onClick={() => toggleAgentCard(enrollment.id)}
+                        >
+                          {expanded ? '收起 ▴' : '详情 ▾'}
+                        </button>
                       </div>
                       <p>
                         {babyTierFor(membership, enrollment.id)?.badge ?? 'AI Agent'} · {VARIANT_LABELS[agent.characterVariant]} ·{' '}
@@ -838,13 +870,17 @@ export default function FamilyDashboard() {
                           agent.appearancePreset ?? 'classic',
                         )}
                       </p>
-                      <code>
-                        {providerLabel(enrollment.provider)} ·{' '}
-                        {enrollment.nativeAgentId}
-                      </code>
+                      {expanded ? (
+                        <code>
+                          {providerLabel(enrollment.provider)} ·{' '}
+                          {enrollment.nativeAgentId}
+                        </code>
+                      ) : null}
                     </div>
                   </div>
 
+                  {expanded ? (
+                  <div className="familyAgentDetails" id={`agent-details-${enrollment.id}`}>
                   <div className="familyAgentActions">
                     <div className="familyBehaviorControl" aria-label={`${agent.displayName}的行为`}>
                       {ACTIONS.map((action) => (
@@ -1048,6 +1084,8 @@ export default function FamilyDashboard() {
                       </div>
                     </form>
                   ) : null}
+                  </div>
+                  ) : null}
                 </article>
               );
             })}
@@ -1096,6 +1134,9 @@ export default function FamilyDashboard() {
       {groups.archived.length > 0 ? (
         <details className="familyArchive">
           <summary>已归档 ({groups.archived.length})</summary>
+          <p className="familyArchiveTip">
+            💡 从这里恢复的宝宝，角色/职责和年级（例如「🎒 上学 · 中班」「🧑‍🏫 小助教 · 初级」）都会保留；彻底删除后重新入园的宝宝，会从默认的「🎒 上学 · 托班」重新开始。
+          </p>
           {pageOrigin ? (() => {
             const deviceGroups = new Map<string, { provider: AgentProvider; items: Enrollment[] }>();
             for (const item of groups.archived) {

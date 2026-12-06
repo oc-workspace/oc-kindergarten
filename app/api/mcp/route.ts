@@ -20,6 +20,7 @@ import {
   MCP_JSONRPC_ERROR_CODES,
   type McpClassroomPeer,
 } from '@/lib/mcp-bridge-v1';
+import { listBabyRoleBadges } from '@/lib/member-levels';
 import { isAgentPresent } from '@/lib/provider-agent-bindings';
 
 export const dynamic = 'force-dynamic';
@@ -30,9 +31,11 @@ const METHOD_ALLOW_HEADER = 'POST, OPTIONS';
 async function listPublicClassroomPeers(
   selfAgentId?: string,
 ): Promise<McpClassroomPeer[]> {
-  const [profiles, latestEvents] = await Promise.all([
+  const [profiles, latestEvents, roleBadges] = await Promise.all([
     snapshotAgentProfiles(),
     snapshotAgentEvents(),
+    // 「角色/职责」用宝宝分组的徽章（例如「🎒 托班宝宝」），读不到时就不显示
+    listBabyRoleBadges().catch(() => ({}) as Record<string, string>),
   ]);
   const stateByAgentId = new Map<
     string,
@@ -55,7 +58,7 @@ async function listPublicClassroomPeers(
     return {
       agentId: profile.agentId,
       displayName: profile.displayName,
-      ...(profile.role ? { role: profile.role } : {}),
+      ...(roleBadges[profile.agentId] ? { role: roleBadges[profile.agentId] } : {}),
       state,
       location: STATE_CONFIG[state].location,
       ...(live?.taskSummary ? { taskSummary: live.taskSummary } : {}),

@@ -167,7 +167,7 @@ export const agentEnrollments = pgTable(
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     // 主人是否允许别人在教室宝宝档案里看到主人昵称；默认不允许（显示「神秘人」）
     ownerVisible: boolean('owner_visible').notNull().default(false),
-    // 主人在入园页选的 AI 应用（workbuddy / qwenwork / deepseek / codex / other），决定名牌 logo
+    // 主人在入园页选的 AI 应用（workbuddy / qwenwork / deepseek / doubao / codex / other），决定名牌 logo
     clientApp: text('client_app'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

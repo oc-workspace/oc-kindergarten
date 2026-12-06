@@ -169,7 +169,8 @@ export async function upsertAgentProfile(
         appearancePreset:
           input.appearancePreset ?? DEFAULT_AGENT_APPEARANCE_PRESET,
         registeredBy: input.registeredBy,
-        role: input.role,
+        // 「角色/职责」统一由宝宝分组决定（上学 / 小助教），宝宝自报的角色文字不再保存
+        role: null,
         color: input.color,
         updatedAt: now,
         archivedAt: null,
@@ -185,7 +186,7 @@ export async function upsertAgentProfile(
           appearancePreset:
             input.appearancePreset ?? DEFAULT_AGENT_APPEARANCE_PRESET,
           registeredBy: input.registeredBy,
-          role: input.role ?? null,
+          role: null,
           color: input.color ?? null,
           revision: sql`nextval('agent_profile_revision_seq')`,
           updatedAt: now,

@@ -335,7 +335,7 @@ export function buildMcpEndpointUrl(endpoint: string): string {
 
 /**
  * mcpServers 形式的远程 MCP 配置。
- * transportType：WorkBuddy 等用 http（默认）；千问办公（QwenWork）的「通过 JSON 导入」要求 streamable-http。
+ * transportType：WorkBuddy 等用 http（默认）；千问办公（QwenWork）的「通过 JSON 导入」要求 streamable-http。豆包没有 JSON 导入，入园页让主人逐项填写。
  */
 export function buildMcpServerConfigJson(options: {
   endpoint: string;

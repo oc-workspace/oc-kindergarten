@@ -11,6 +11,13 @@ import { applyBabyGroupChoice, babyGroupChoiceError, characterChangeError } from
 import { authenticatedParentUserId } from '@/lib/parent-session';
 
 export const dynamic = 'force-dynamic';
+
+/** 「角色/职责」统一由宝宝分组决定（默认上学），宝宝或家长填的角色文字不再保存 */
+function withoutRoleText<T extends { role?: string }>(activation: T): T {
+  const copy = { ...activation };
+  delete copy.role;
+  return copy;
+}
 export const runtime = 'nodejs';
 
 export async function POST(
@@ -59,7 +66,7 @@ export async function POST(
     const enrollment = await activateAgentEnrollment(
       parentUserId,
       context.params.enrollmentId,
-      parsed.activation,
+      withoutRoleText(parsed.activation),
     );
     if (typeof babyGroupKey === 'string') {
       await applyBabyGroupChoice(parentUserId, context.params.enrollmentId, babyGroupKey);

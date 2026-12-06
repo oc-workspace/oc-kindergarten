@@ -9,7 +9,8 @@ import {
   canUseCharacter,
   characterAvailability,
   characterLockLabel,
-  classroomBabyBadge,
+  TEACHER_GROUP_KEY,
+  classroomNameTagBadge,
   defaultLevel,
   defaultTierRef,
   findGroup,
@@ -238,12 +239,45 @@ export async function listClassroomBabyBadges(): Promise<Record<string, string>>
   const config = await loadTierConfig();
   const defaultKey = defaultTierRef(config, 'baby')?.groupKey ?? '';
   const rows = await database
-    .select({ agentId: agentProfiles.agentId, groupKey: agentProfiles.babyGroup, levelId: agentProfiles.babyLevelId })
+    .select({
+      agentId: agentProfiles.agentId,
+      groupKey: agentProfiles.babyGroup,
+      levelId: agentProfiles.babyLevelId,
+      ownerGroup: parentUsers.memberGroup,
+      ownerLevelId: parentUsers.memberLevelId,
+    })
     .from(agentProfiles)
-    .where(and(isNull(agentProfiles.archivedAt), sql`${agentProfiles.babyGroup} <> ${defaultKey}`));
+    .leftJoin(parentUsers, eq(parentUsers.id, agentProfiles.ownerId))
+    .where(
+      and(
+        isNull(agentProfiles.archivedAt),
+        or(sql`${agentProfiles.babyGroup} <> ${defaultKey}`, eq(parentUsers.memberGroup, TEACHER_GROUP_KEY)),
+      ),
+    );
   const badges: Record<string, string> = {};
   for (const row of rows) {
-    const badge = classroomBabyBadge(config, resolveTier(config, 'baby', row));
+    const owner = row.ownerGroup && row.ownerLevelId
+      ? resolveTier(config, 'user', { groupKey: row.ownerGroup, levelId: row.ownerLevelId })
+      : null;
+    const badge = classroomNameTagBadge(config, resolveTier(config, 'baby', row), owner);
+    if (badge) badges[row.agentId] = badge;
+  }
+  return badges;
+}
+
+/** 每只在园宝宝的「角色/职责」徽章（含普通上学），例如「🎒 托班宝宝」；给 MCP 教室伙伴列表用 */
+export async function listBabyRoleBadges(): Promise<Record<string, string>> {
+  const { database } = getDatabaseClient();
+  const [config, rows] = await Promise.all([
+    loadTierConfig(),
+    database
+      .select({ agentId: agentProfiles.agentId, groupKey: agentProfiles.babyGroup, levelId: agentProfiles.babyLevelId })
+      .from(agentProfiles)
+      .where(isNull(agentProfiles.archivedAt)),
+  ]);
+  const badges: Record<string, string> = {};
+  for (const row of rows) {
+    const badge = resolveTier(config, 'baby', row)?.badge;
     if (badge) badges[row.agentId] = badge;
   }
   return badges;

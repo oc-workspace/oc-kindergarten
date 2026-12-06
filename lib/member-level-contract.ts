@@ -13,6 +13,8 @@ export const TIER_SCOPE_LABELS: Record<TierScope, string> = { user: '用户', ba
 
 /** 园长分组（系统分组）：主人是园长的宝宝能用所有形象 */
 export const PRINCIPAL_GROUP_KEY = 'principal';
+/** 老师分组：主人是老师的宝宝，教室名牌旁也显示徽章 */
+export const TEACHER_GROUP_KEY = 'teacher';
 
 export interface TierGroup {
   key: string;
@@ -409,12 +411,26 @@ export function ownerBabyGroupChoiceError(
   return null;
 }
 
-/** 教室名牌旁的宝宝徽章：普通的默认分组（上学）不显示，其他分组（例如小助教）显示，方便知道有问题找谁 */
+/** 宝宝自己的名牌徽章：普通的默认分组（上学）不显示，其他分组（例如小助教）显示 */
 export function classroomBabyBadge(config: TierConfig, tier: TierView | null): string | null {
   if (!tier) return null;
   const group = findGroup(config, tier.groupKey);
   if (!group || group.isDefault) return null;
   return tier.badge;
+}
+
+/**
+ * 教室名牌旁的徽章，方便知道有问题找谁：
+ * 不是普通上学的宝宝显示宝宝徽章（例如「🧑‍🏫 初级小助教」）；主人是老师的宝宝显示「🍎 带班老师的宝宝」；两样都有就都显示。
+ */
+export function classroomNameTagBadge(config: TierConfig, baby: TierView | null, owner: TierView | null): string | null {
+  const parts: string[] = [];
+  const babyBadge = classroomBabyBadge(config, baby);
+  if (babyBadge) parts.push(babyBadge);
+  if (owner && owner.scope === 'user' && owner.groupKey === TEACHER_GROUP_KEY) {
+    parts.push(`${owner.groupIcon ? `${owner.groupIcon} ` : ''}${owner.levelLabel}的宝宝`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 // ---------- 宝宝形象开放规则（形象是宝宝的属性，按宝宝的分组和等级判断） ----------
